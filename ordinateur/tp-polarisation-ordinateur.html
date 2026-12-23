@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>TP Polarisation sur ordinateur</title>
+<meta name="claude:search" content="TP de polarisation de la lumière à faire sur ordinateur, sans casque VR. Un banc optique animé avec laser vert, polariseur, lames demi-onde et quart d'onde, analyseur et détecteur : on tourne les montures à la souris, on relève les points sur un graphe et on répond aux questions. Les parties : test du laser, loi de Malus, lignes neutres, lame λ/2, lame λ/4, puis un jeu où l'on identifie une lumière inconnue et un bilan des mesures et des réponses.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1b18);--bloc:light-dark(#eef2ef,#162a25);--ink:light-dark(#10231e,#eaf3ef);--gris:light-dark(#4d615b,#a5b9b2);
+--trait:light-dark(#cbd6d1,#2d4740);--fort:light-dark(#0b2a24,#d9efe7);--surfort:light-dark(#ffffff,#0b2a24);--ici:light-dark(#ffe98a,#574a10);
+--ok:light-dark(#0b6b43,#6fdca6);--non:light-dark(#b3261e,#ff9d92);--mesure:light-dark(#1769b5,#6db5f5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Sofia Sans","Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol{margin:0}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:6px 14px;border:1px solid var(--trait);border-radius:6px;background:var(--bg);font-weight:600;cursor:pointer}
+button:hover{border-color:var(--fort)}
+button[aria-pressed=true],button.fort{background:var(--fort);color:var(--surfort);border-color:var(--fort)}
+button.juste{background:var(--ok);color:var(--bg);border-color:var(--ok)}
+:focus-visible{outline:3px solid #e8a800;outline-offset:2px}
+header{background:#0b2a24;color:#fff;padding:12px 16px 0}
+h1{font-size:24px;line-height:1.1;font-weight:800;padding-bottom:10px}
+nav{display:flex;gap:2px;overflow-x:auto}
+nav button{flex:none;background:transparent;color:#cfe3dc;border:0;border-radius:6px 6px 0 0;outline-offset:-3px}
+nav button:hover{background:#174238}
+nav button[aria-current]{background:var(--bg);color:var(--ink)}
+main{display:flex;flex-direction:column}
+aside,.droite{display:contents}
+.consignes{order:1}.scene{order:2}.travail{order:3}.question{order:4}
+.consignes,.question{padding:16px}
+h2{font-size:22px;line-height:1.15;font-weight:800}
+.intro{color:var(--gris);margin:6px 0 10px}
+ol{list-style:none;padding:0}
+li{display:flex;gap:8px;padding:6px 8px;border-radius:6px;color:var(--gris)}
+li b{flex:none;width:1.2em;text-align:center}
+li.ici{background:var(--ici);color:var(--ink);font-weight:600}
+li.fait b{color:var(--ok)}
+li.libre{color:var(--ink)}
+.rang{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.question{background:var(--bloc)}
+.question h3{font-size:18px;line-height:1.25}
+.question label{display:flex;align-items:center;gap:8px;margin-top:10px}
+.question input{width:90px;min-height:44px;padding:4px 8px;border:1px solid var(--trait);border-radius:6px;background:var(--bg)}
+.pile button{flex:1 1 100%;text-align:left}
+.score{color:var(--gris)}
+#msg{margin-top:10px;font-weight:600}#msg:empty{display:none}
+#msg.ok{color:var(--ok)}#msg.non{color:var(--non)}
+.scene{position:relative;background:#0b2a24;color:#fff}
+#banc{display:block;width:100%;height:clamp(200px,31vw,290px)}
+.lecture{position:absolute;right:16px;top:12px;text-align:right;pointer-events:none}
+.lecture p{font-size:15px;color:#cfe3dc}
+.lecture strong{display:block;font-size:clamp(26px,3.4vw,40px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.jauge{height:8px;width:clamp(120px,18vw,210px);margin:6px 0 0 auto;background:#24564a}
+.jauge i{display:block;height:100%;background:#4dff7a}
+.source{position:absolute;left:16px;bottom:10px;display:flex;align-items:center;gap:8px;font-size:15px;line-height:1.2;pointer-events:none}
+.source svg{width:58px;height:58px;flex:none}
+.scene button{position:absolute;right:16px;bottom:10px;background:#0b2a24;color:#fff;border-color:#5d8478}
+.scene button[aria-pressed=true]{background:#174238;color:#fff}
+.travail{display:flex;flex-wrap:wrap;gap:16px;padding:16px}
+.cotes{flex:0 1 auto;max-width:100%}
+#montures{display:flex;gap:12px}
+.monture,.libre-place{flex:0 1 166px;display:flex;flex-direction:column;gap:6px}
+.monture h3,.libre-place h3{font-size:16px;line-height:1.2;white-space:nowrap}
+.monture svg{width:100%;touch-action:none;cursor:grab;border-radius:50%}
+.monture svg:active{cursor:grabbing}
+.valeur{display:flex;justify-content:center;align-items:baseline;font-size:26px;font-weight:800}
+.valeur input{width:2.1em;height:44px;text-align:right;border:0;border-bottom:2px solid var(--c);background:transparent;font-weight:800;appearance:textfield;-moz-appearance:textfield}
+.valeur input::-webkit-inner-spin-button{display:none}
+.pas{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.pas button{padding:4px}
+.etat{font-size:14px;line-height:1.25;color:var(--gris);text-align:center;min-height:2.5em}
+.libre-place{border:2px dashed var(--trait);border-radius:8px;padding:12px;justify-content:center}
+.libre-place button{padding:6px}
+#reperes{margin-top:8px;font-weight:600}
+.astuce{color:var(--gris);font-size:14px;max-width:60ch;margin-top:4px}
+.mesures{flex:1 1 330px}
+#graphe{display:block;width:100%;height:290px;font-size:14px}
+svg.g{width:100%;display:block}#graphe text,.g text{fill:var(--gris);stroke:var(--bg);stroke-width:4px;paint-order:stroke}#graphe .t,.g .t{fill:var(--ink);font-weight:600}
+summary{min-height:44px;padding-top:10px;cursor:pointer;font-weight:600}
+.scroll{overflow-x:auto;max-height:260px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 10px 5px 0;border-bottom:1px solid var(--trait)}
+#bilan{order:3;padding:16px}
+.tete{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;align-items:baseline}
+#b-date{color:var(--gris)}
+#bilan label{display:flex;align-items:center;gap:8px;margin:12px 0 18px;font-weight:600}
+#nom{flex:0 1 420px;min-height:44px;padding:4px 10px;border:1px solid var(--trait);border-radius:6px;background:var(--bg)}
+article{border-top:1px solid var(--trait);padding:14px 0 18px}
+article h3{font-size:19px;line-height:1.2}article p{margin-top:4px;max-width:85ch}
+strong.ok{color:var(--ok)}strong.non{color:var(--non)}strong.att{color:light-dark(#8a5a00,#ffd970)}
+#bilan .scroll{max-height:none}#bilan td:first-child{white-space:nowrap}
+.duo{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:12px}
+@media(min-width:1000px){.duo{grid-template-columns:55fr 45fr}}
+@media print{:root{color-scheme:light}header,aside,.rang{display:none!important}main{display:block}article{break-inside:avoid}.scroll{max-height:none}*{print-color-adjust:exact}}
+@media(max-width:560px){#montures{gap:8px}.monture h3{font-size:14px}.valeur{font-size:22px}.travail,.consignes,.question{padding:14px 12px}.scene button{bottom:6px;right:8px;padding:4px 8px;font-size:14px}.lecture{right:8px}.source{left:8px}
+#banc{height:250px}.pas button{font-size:15px}}
+@media(min-width:1000px){
+main{flex-direction:row;align-items:stretch;min-height:calc(100vh - 92px)}
+aside{display:flex;flex-direction:column;flex:0 0 330px}.droite{display:flex;flex-direction:column;flex:1}
+.question{flex:1}
+header{display:flex;align-items:flex-end;gap:28px}h1{padding-bottom:12px;flex:none}}
+@media(min-width:1000px) and (max-width:1180px){h1{font-size:19px}nav button{padding:6px 9px}}
+</style>
+</head>
+<body>
+<header><h1>TP Polarisation</h1><nav id="nav" aria-label="Parties du TP"></nav></header>
+<main>
+<aside>
+  <section class="consignes" id="consignes"></section>
+  <section class="question"><div id="question"></div><p id="msg" aria-live="polite"></p><div class="rang" id="suite"></div></section>
+</aside>
+<div class="droite">
+  <section class="scene" id="scene" aria-label="Banc optique">
+    <canvas id="banc" role="img" aria-label="Banc optique : laser, éléments posés et détecteur"></canvas>
+    <div class="lecture"><p id="lect-nom">Détecteur</p><strong id="lect-i">–</strong><div class="jauge"><i id="lect-j"></i></div></div>
+    <div class="source" id="source"></div>
+    <button id="btn-champ" aria-pressed="true">Champ E</button>
+  </section>
+  <section class="travail" id="travail">
+    <div class="cotes"><div id="montures"></div><p id="reperes"></p>
+      <p class="astuce">Faire glisser un cadran, ou saisir l’angle. Chaque cadran est vu face à la lumière, avec en jaune le champ E à la sortie de l’élément.</p></div>
+    <div class="mesures">
+      <svg id="graphe" role="img" aria-label="Graphe des mesures"></svg>
+      <div class="rang"><button id="btn-relever" class="fort">Relever le point (E)</button><button id="btn-courbe" aria-pressed="false">Courbe théorique</button><button id="btn-annuler">Annuler le dernier</button><button id="btn-effacer">Tout effacer</button></div>
+      <details id="d-table"><summary id="t-titre">Tableau des mesures</summary><div class="scroll"><table id="table"></table></div><div class="rang"><button id="btn-copier">Copier pour un tableur</button></div></details>
+    </div>
+  </section>
+  <section id="bilan" hidden>
+    <div class="tete"><h2>Bilan du TP polarisation</h2><p id="b-date"></p></div>
+    <label for="nom">Nom(s) <input id="nom" type="text" autocomplete="off" maxlength="120"></label>
+    <div id="b-corps"></div>
+  </section>
+</div>
+</main>
+<script>
+{
+// TP POLARISATION, VERSION ORDINATEUR (sans casque)
+//
+// CONVENTIONS, identiques à la version VR
+//  - la lumière va du laser vers le détecteur, selon l'axe x du banc ;
+//  - angles comptés depuis la verticale, positifs dans le sens inverse des aiguilles d'une
+//    montre pour un observateur qui REÇOIT la lumière ;
+//  - polarisation « droite » : pour cet observateur, E tourne dans le sens des aiguilles d'une montre ;
+//  - composants idéaux : aucune perte, extinction parfaite, détecteur sans bruit.
+//
+// A REGLER ICI
+var P_LASER = 2;          // puissance du laser en mW
+var TOL_ANGLE = 3;        // tolérance du jeu sur l'angle, en degrés
+var LAMBDA_VUE = 0.28;    // longueur d'onde dessinée
+var PERIODE_VUE = 2.6;    // période dessinée, en secondes
+
+// ============ OPTIQUE (même moteur que la version VR) ============
+var POLA = (function () {
+  var RAD = Math.PI / 180;
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function ecart(a, b) { return Math.abs(mod(a - b + 90, 180) - 90); }        // entre deux axes
+  function taux(e) { return e.S[0] < 1e-9 ? 0 : Math.min(1, Math.hypot(e.S[1], e.S[2], e.S[3]) / e.S[0]); }
+  // I : puissance, p : taux de polarisation, psi : grand axe, chi : ellipticité (degrés, > 0 = gauche)
+  function source(I, p, psi, chi) {
+    var a = psi * RAD, c = (chi || 0) * RAD, r = Math.sqrt(I * p);
+    return { S: [I, I * p * Math.cos(2 * c) * Math.cos(2 * a), I * p * Math.cos(2 * c) * Math.sin(2 * a), I * p * Math.sin(2 * c)],
+      J: [r * Math.cos(a) * Math.cos(c), r * Math.sin(a) * Math.sin(c), r * Math.sin(a) * Math.cos(c), -r * Math.cos(a) * Math.sin(c)] };
+  }
+  function polariseur(e, angle) {
+    var a = angle * RAD, c = Math.cos(a), s = Math.sin(a), c2 = Math.cos(2 * a), s2 = Math.sin(2 * a), J = e.J, re, im;
+    var I = Math.max(0, (e.S[0] + c2 * e.S[1] + s2 * e.S[2]) / 2);
+    if (taux(e) > 0.999) { re = c * J[0] + s * J[2]; im = c * J[1] + s * J[3]; } else { re = Math.sqrt(I); im = 0; }
+    return { S: [I, I * c2, I * s2, 0], J: [c * re, c * im, s * re, s * im] };
+  }
+  // lame à retard : angle = axe rapide, retard = 180 (λ/2) ou 90 (λ/4)
+  function lame(e, angle, retard) {
+    var a = angle * RAD, g = retard * RAD, c2 = Math.cos(2 * a), s2 = Math.sin(2 * a), S = e.S, J = e.J;
+    var u = c2 * S[1] + s2 * S[2], v = -s2 * S[1] + c2 * S[2], w = S[3], cg = Math.cos(g), sg = Math.sin(g);
+    var v2 = cg * v - sg * w, w2 = sg * v + cg * w;                           // rotation autour de l'axe rapide
+    var c = Math.cos(a), s = Math.sin(a), h = g / 2, ch = Math.cos(h), sh = Math.sin(h);
+    var fr = c * J[0] + s * J[2], fi = c * J[1] + s * J[3], lr = -s * J[0] + c * J[2], li = -s * J[1] + c * J[3];
+    var Fr = fr * ch - fi * sh, Fi = fr * sh + fi * ch, Lr = lr * ch + li * sh, Li = -lr * sh + li * ch;   // axe rapide en avance
+    return { S: [S[0], c2 * u - s2 * v2, s2 * u + c2 * v2, w2],
+      J: [c * Fr - s * Lr, c * Fi - s * Li, s * Fr + c * Lr, s * Fi + c * Li] };
+  }
+  // elements : [{ type: 'P' | 'L2' | 'L4', angle }] ; renvoie les états avant, entre et après
+  function chaine(src, elements) {
+    var l = [src];
+    elements.forEach(function (x) {
+      var e = l[l.length - 1];
+      l.push(x.type === 'P' ? polariseur(e, x.angle) : lame(e, x.angle, x.type === 'L2' ? 180 : 90));
+    });
+    return l;
+  }
+  function decrire(e) {
+    var p = taux(e), r = { I: e.S[0], p: p, psi: 0, chi: 0, type: 'eteint' };
+    if (e.S[0] < 1e-6) return r;
+    if (p < 0.01) { r.type = 'nat'; return r; }
+    r.chi = Math.asin(Math.max(-1, Math.min(1, e.S[3] / (e.S[0] * p)))) / 2 / RAD;
+    r.psi = mod(Math.atan2(e.S[2], e.S[1]) / 2 / RAD, 180); if (r.psi > 179.95) r.psi = 0;
+    r.type = p < 0.99 ? 'part' : Math.abs(r.chi) < 0.5 ? 'rect' : Math.abs(r.chi) > 44.5 ? 'circ' : 'ell';
+    return r;
+  }
+  return { mod: mod, ecart: ecart, source: source, chaine: chaine, decrire: decrire, taux: taux };
+})();
+
+var NOMS = { nat: 'non polarisée', part: 'partiellement polarisée', rect: 'rectiligne', circ: 'circulaire', ell: 'elliptique', eteint: 'extinction' };
+var ETAPES = [
+  { bouton: '1. Test du laser', titre: '1. Le laser est-il polarisé ?', elements: ['P'], angles: { P: 0 }, ymax: 2,
+    axeX: 'Angle du polariseur (°)',
+    intro: 'Le laser est tiré au sort : non polarisé ou partiellement polarisé. Un seul polariseur permet de le savoir.',
+    consignes: [
+      { t: 'Tourner le polariseur sur 180° en regardant le détecteur.', ok: function (tp) { return tp.explore() >= 17; } },
+      { t: 'Relever au moins 7 points répartis entre 0° et 180°.', ok: function (tp) { return tp.nbPoints() >= 7 && tp.trou() <= 45; } },
+      { t: 'Calculer T = (Imax − Imin) / (Imax + Imin), puis répondre à la question.', quiz: true }
+    ],
+    question: 'D’après les mesures, le laser est :', reponses: ['Non polarisé', 'Partiellement polarisé'] },
+  { bouton: '2. Loi de Malus', titre: '2. Loi de Malus', elements: ['P', 'A'], angles: { P: 0, A: 30 }, ymax: 1,
+    axeX: 'θ = angle analyseur − angle polariseur (°)',
+    intro: 'Laser non polarisé. Le polariseur reste fixe, on tourne l’analyseur. θ est l’angle entre leurs deux axes.',
+    consignes: [
+      { t: 'Chercher le maximum d’intensité (θ = 0°) et relever ce point : c’est I₀.', ok: function (tp) { return tp.points.some(function (p) { return p.x === 0; }); } },
+      { t: 'Chercher l’extinction : les deux axes sont alors croisés.', ok: function (tp) { return tp.I < 1e-4; } },
+      { t: 'Relever au moins 8 points entre 0° et 180°.', ok: function (tp) { return tp.nbPoints() >= 8; } },
+      { t: 'Afficher la courbe théorique I₀ cos²θ et comparer aux mesures.', ok: function (tp) { return tp.courbe; } },
+      { t: 'Répondre à la question.', quiz: true }
+    ],
+    question: 'Pour θ = 60°, l’intensité transmise vaut :', reponses: ['I₀ / 2', 'I₀ / 4', '3 I₀ / 4'], bonne: 1,
+    juste: 'cos²(60°) = 0,25 : il reste un quart de I₀.', faux: 'La loi de Malus contient le carré du cosinus. Vérifier en réglant θ = 60°.' },
+  { id: 'LN', bouton: '3. Lignes neutres', titre: '3. Lignes neutres des lames', elements: ['P', 'A'], angles: { P: 0, A: 30, L2: 0, L4: 0 }, ymax: 1,
+    axeX: 'Angle lu sur la monture de la lame (°)',
+    intro: 'Une lame a deux lignes neutres : une lumière polarisée suivant l’une d’elles la traverse sans changer. Ici leur direction est inconnue.',
+    consignes: [
+      { t: 'Sans lame, croiser polariseur et analyseur : I = 0. Ne plus y toucher.', ok: function (tp) { return !tp.lameActive() && tp.I < 1e-4; } },
+      { t: 'Poser la lame λ/2 entre les deux : la lumière revient.', ok: function (tp) { return tp.lameActive() === 'L2' && tp.croises() && tp.I > 1e-4; } },
+      { t: 'Tourner la lame seule : trouver et relever ses deux extinctions.', ok: function (tp) { return tp.neutres('L2') >= 2; } },
+      { t: 'Poser la lame λ/4 à la place et relever aussi ses deux extinctions.', ok: function (tp) { return tp.neutres('L4') >= 2; } },
+      { t: 'Répondre à la question.', quiz: true }
+    ],
+    question: 'Quel angle sépare les deux lignes neutres d’une lame ?', reponses: ['45°', '90°', '180°'], bonne: 1,
+    juste: 'Elles sont perpendiculaires. L’une est l’axe rapide, l’autre l’axe lent. L’extinction ne dit pas laquelle : le fabricant marque l’axe rapide (trait à deux pointes, maintenant visible).',
+    faux: 'Comparer les deux angles d’extinction relevés pour une même lame.' },
+  { id: 'L2', bouton: '4. Lame λ/2', titre: '4. Lame demi-onde', elements: ['P', 'L2', 'A'], angles: { P: 0, L2: 0, A: 30 }, ymax: 180, xmax: 90,
+    axeX: 'α = angle axe rapide − angle polariseur (°)', axeY: 'Rotation de l’analyseur (°)',
+    intro: 'La lame λ/2 est entre le polariseur et l’analyseur. Son axe rapide, l’une des lignes neutres (trait à deux pointes), fait l’angle α avec le polariseur.',
+    consignes: [
+      { t: 'Laisser α = 0° et tourner l’analyseur jusqu’à l’extinction (90°).', ok: function (tp) { return tp.alpha() % 90 === 0 && tp.I < 1e-4; } },
+      { t: 'Tourner la lame, par exemple α = 20° : la lumière revient.', ok: function (tp) { return tp.alpha() % 90 !== 0 && tp.I > 1e-4; } },
+      { t: 'Tourner l’analyseur pour retrouver l’extinction, puis relever le point.', ok: function (tp) { return tp.nbLame() >= 1; } },
+      { t: 'Recommencer pour avoir 3 angles α différents.', ok: function (tp) { return tp.nbLame() >= 3; } },
+      { t: 'Répondre à la question.', quiz: true }
+    ],
+    question: 'Quand la lame λ/2 tourne de α, la polarisation tourne de :', reponses: ['α / 2', 'α', '2α'], bonne: 2,
+    juste: 'La polarisation reste rectiligne et tourne de 2α : elle devient symétrique par rapport à l’axe rapide.', faux: 'Comparer, pour chaque point du graphe, la rotation de l’analyseur à α.' },
+  { id: 'L4', bouton: '5. Lame λ/4', titre: '5. Lame quart d’onde', elements: ['P', 'L4', 'A'], angles: { P: 0, L4: 0, A: 30 }, ymax: 1,
+    axeX: 'Angle analyseur − angle polariseur (°)',
+    intro: 'La lame λ/4 remplace la lame λ/2. α est toujours l’angle entre son axe rapide et le polariseur.',
+    consignes: [
+      { t: 'Laisser α = 0° et chercher l’extinction : la polarisation n’a pas changé.', ok: function (tp) { return tp.alpha() % 90 === 0 && tp.I < 1e-4; } },
+      { t: 'Régler α = 30° et relever 5 points en tournant l’analyseur : plus d’extinction.', ok: function (tp) { var a = tp.alpha() % 90; return a >= 5 && a <= 85 && Math.abs(a - 45) >= 5 && tp.nbPoints() >= 5; } },
+      { t: 'Régler α = 45° et relever 5 points en tournant l’analyseur.', ok: function (tp) { return tp.alpha() % 90 === 45 && tp.nbPoints() >= 5; } },
+      { t: 'Répondre à la question.', quiz: true }
+    ],
+    question: 'I ne varie pas quand on tourne l’analyseur seul. La lumière reçue est :', reponses: ['Non polarisée, c’est certain', 'Circulaire, c’est certain', 'Circulaire ou non polarisée'], bonne: 2,
+    juste: 'L’analyseur seul ne sépare pas ces deux cas. Une lame λ/4 placée avant lui tranche : elle rend la lumière circulaire rectiligne, donc on peut l’éteindre.',
+    faux: 'Revoir l’étape 1 : le laser non polarisé donnait aussi une intensité constante.' },
+  { bouton: '6. Jeu', titre: '6. La lumière inconnue', elements: ['A'], angles: { A: 0, P: 0, L2: 0, L4: 0 }, ymax: 2, jeu: true,
+    axeX: 'Angle de l’analyseur (°)',
+    intro: 'Une source inconnue remplace le laser. Le champ E est caché jusqu’à la correction. Trouver la polarisation de la lumière qui sort de la source.',
+    consignes: [
+      { t: 'Poser les éléments utiles sur le banc. Une seule lame à la fois.' },
+      { t: 'Tourner les montures et relever des points.' },
+      { t: 'Choisir une réponse ci-dessous, puis Valider. Une seule tentative par lumière.' },
+      { t: 'Niveau 2 : donner aussi l’angle (à ' + TOL_ANGLE + '° près) et le sens.' }
+    ] },
+  { id: 'BILAN', bouton: '7. Bilan', titre: '7. Bilan du TP', elements: [], angles: {}, ymax: 2, bilan: true,
+    intro: 'Les mesures, les réponses et les scores obtenus depuis le début.',
+    consignes: [
+      { t: 'Une partie reste « non terminée » tant que sa question n’a pas reçu de réponse valable. On peut y revenir par le menu.' },
+      { t: 'Refaire une partie jusqu’au bout remplace son résultat.' },
+      { t: 'Copier le bilan avant de fermer l’onglet : il n’est pas conservé ensuite.' },
+      { t: 'Avant l’étudiant suivant, cliquer deux fois sur « Nouvel étudiant ».' }
+    ] }
+];
+var AIDE_JEU = [
+  'Analyseur seul : une extinction → rectiligne. Le grand axe de la lumière donne le maximum.',
+  'I constante → circulaire ou non polarisée. Ajouter la lame λ/4 : une extinction apparaît → circulaire.',
+  'I varie sans s’annuler → elliptique ou partiellement polarisée. Mettre l’axe rapide de la λ/4 sur le maximum : une extinction apparaît → elliptique.',
+  'Sens : après la λ/4 réglée ainsi, la lumière est rectiligne. Si sa direction est à un angle plus grand que l’axe rapide (entre 0° et +45°) → droite, plus petit → gauche.',
+  'Angles comptés depuis la verticale, dans le sens inverse des aiguilles d’une montre face à la lumière. Droite : E tourne dans le sens des aiguilles d’une montre.'
+];
+var ELEMENTS = {
+  P: { nom: 'Polariseur', type: 'P', c: '#5cc8ff' }, A: { nom: 'Analyseur', type: 'P', c: '#ff8a5c' },
+  L2: { nom: 'Lame λ/2', type: 'L2', c: '#c78bff', rapide: true }, L4: { nom: 'Lame λ/4', type: 'L4', c: '#ffd24a', rapide: true }
+};
+function hasard(l) { return l[Math.floor(Math.random() * l.length)]; }
+function aAngle(t) { return t === 'rect' || t === 'ell' || t === 'part'; }
+function aSens(t) { return t === 'circ' || t === 'ell'; }
+function virgule(x, n) { return x.toFixed(n).replace('.', ','); }
+var ORDRE = ['P', 'L2', 'L4', 'A'], TYPES = ['rect', 'circ', 'ell', 'part', 'nat'], RAD = Math.PI / 180;
+var $ = function (id) { return document.getElementById(id); };
+function fr(t) { return t.replace(/ ([:?!;»])(?=[\s<]|$)/g, '\u00a0$1').replace(/« /g, '«\u00a0'); }   // espaces insécables
+// remplace le contenu seulement s'il change, sans perdre le focus du clavier
+function poserHtml(el, h) {
+  h = fr(h);
+  if (el.dataset.h === h) return;
+  var a = document.activeElement, id = a && el.contains(a) ? a.id : '';
+  el.dataset.h = h; el.innerHTML = h; if (id && $(id)) $(id).focus({ preventScroll: true });
+}
+function bouton(id, t, o) { o = o || {}; return '<button id="' + id + '"' + (o.c ? ' class="' + o.c + '"' : '') + (o.p === undefined ? '' : ' aria-pressed="' + !!o.p + '"') + (o.d ? ' disabled' : '') + '>' + t + '</button>'; }
+
+// ============ LE TP ============
+var tp = {
+  n: 0, e: ETAPES[0], angles: { P: 0, L2: 0, L4: 0, A: 0 }, deca: { L2: 0, L4: 0 }, actifs: [], points: [], vus: {}, faites: 0, fini: [],
+  repondu: false, courbe: false, champ: true, aide: false, msg: '', msgCol: '', niveau: 1, score: 0, sur: 0, numero: 0, corrige: false, bilan: { debut: Date.now(), parties: {}, jeu: [] }, rec: null, rep: { type: '', angle: 0, sens: 0 }, I: 0,
+
+  ouvrir: function (n) {
+    var e = this.e = ETAPES[n], self = this;
+    this.n = n; this.faites = 0; this.repondu = false; this.points = []; this.courbe = false; this.vus = {}; this.dernierBin = null; this.aide = false; this.corrige = false; this.msg = ''; this.rec = null; this.sur2 = false;
+    this.actifs = e.elements.slice();
+    Object.keys(e.angles).forEach(function (k) { self.angles[k] = e.angles[k]; });
+    // lignes neutres : l'axe rapide est décalé au hasard par rapport au zéro de la monture
+    this.deca = { L2: 0, L4: 0 };
+    if (e.id === 'LN') ['L2', 'L4'].forEach(function (k) { self.deca[k] = 10 + Math.floor(Math.random() * 71) + hasard([0, 90]); });
+    this.src = { type: 'nat', etat: POLA.source(P_LASER, 0, 0, 0) };
+    if (n === 0 && Math.random() < 0.5) {
+      var p = hasard([0.3, 0.4, 0.5, 0.6, 0.7]), psi = 10 * Math.floor(Math.random() * 18);
+      this.src = { type: 'part', p: p, psi: psi, etat: POLA.source(P_LASER, p, psi, 0) };
+    }
+    if (e.jeu) { this.score = this.sur = this.numero = 0; this.tirer(); return; }
+    this.calculer();
+  },
+  poser: function (n) {
+    var a = this.actifs, i = a.indexOf(n);
+    if (i >= 0) a.splice(i, 1);
+    else {
+      if (n === 'L2' || n === 'L4') { var j = a.indexOf(n === 'L2' ? 'L4' : 'L2'); if (j >= 0) a.splice(j, 1); }   // une seule lame à la fois
+      a.push(n);
+    }
+    this.actifs = ORDRE.filter(function (k) { return a.indexOf(k) >= 0; });
+    if (!this.e.jeu && !this.repondu) this.msg = '';
+    this.calculer();
+  },
+  regler: function (k, a) { a = POLA.mod(Math.round(a), 360); if (a !== this.angles[k]) { this.angles[k] = a; this.calculer(); } },
+
+  // --- mesure ---
+  angle: function (k) { return this.angles[k]; },
+  liste: function (remplace) {
+    var self = this;
+    return this.actifs.map(function (k) { return { type: ELEMENTS[k].type, angle: (remplace && remplace[k] !== undefined ? remplace[k] : self.angle(k)) + (self.deca[k] || 0) }; });
+  },
+  lameActive: function () { return this.actifs.indexOf('L2') >= 0 ? 'L2' : this.actifs.indexOf('L4') >= 0 ? 'L4' : null; },
+  croises: function () { return POLA.ecart(this.angle('A'), this.angle('P')) === 90; },
+  neutres: function (k) { return this.points.filter(function (p) { return p.s === ELEMENTS[k].nom && p.neutre; }).length; },
+  alpha: function () { var l = this.lameActive(); return l ? POLA.mod(this.angle(l) - this.angle('P'), 180) : 0; },
+  abscisse: function () {
+    if (this.n === 0) return POLA.mod(this.angle('P'), 180);
+    if (this.e.jeu) return POLA.mod(this.angle('A'), 180);
+    if (this.e.id === 'LN') return POLA.mod(this.angle(this.lameActive() || 'L2'), 180);
+    if (this.e.id === 'L2') return this.alpha() % 90;
+    return POLA.mod(this.angle('A') - this.angle('P'), 180);
+  },
+  ordonnee: function () { return this.e.id === 'L2' ? POLA.mod(this.angle('A') - this.angle('P') - 90, 180) : this.I; },
+  serie: function () {                              // les points d'un même réglage forment une série
+    if (this.e.id === 'L4') return 'α = ' + this.alpha() + '°';
+    if (this.e.id === 'LN') return this.lameActive() ? ELEMENTS[this.lameActive()].nom : '';
+    if (!this.e.jeu) return '';
+    var self = this, l = this.actifs.filter(function (k) { return k !== 'A'; }).map(function (k) { return ELEMENTS[k].nom + ' à ' + POLA.mod(self.angle(k), 180) + '°'; });
+    return l.length ? l.join(', ') : 'Analyseur seul';
+  },
+  intensite: function (remplace) { var l = POLA.chaine(this.src.etat, this.liste(remplace)); return l[l.length - 1].S[0]; },
+  theorie: function (x) {
+    if (this.n === 0) return this.intensite({ P: x });
+    if (this.e.id === 'L2') return 2 * x;
+    if (this.e.id === 'LN') { var o = {}; o[this.lameActive()] = x; return this.intensite(o); }
+    return this.intensite({ A: this.e.jeu ? x : this.angle('P') + x });
+  },
+  revele: function () { return this.e.jeu ? this.corrige : this.n !== 0 || this.repondu; },   // la source est-elle connue ?
+  montreChamp: function () { return this.champ && (!this.e.jeu || this.corrige); },
+  nbPoints: function () { var s = this.serie(); return this.points.filter(function (p) { return p.s === s; }).length; },
+  nbLame: function () { return this.points.filter(function (p) { return p.x !== 0; }).length; },
+  explore: function () { return Object.keys(this.vus).length; },
+  trou: function () {                               // plus grand intervalle sans mesure sur 180°
+    var l = this.points.map(function (p) { return p.x; }).sort(function (a, b) { return a - b; }), m = 0;
+    for (var i = 0; i < l.length; i++) m = Math.max(m, i ? l[i] - l[i - 1] : l[0] + 180 - l[l.length - 1]);
+    return m;
+  },
+  calculer: function () {
+    this.etats = POLA.chaine(this.src.etat, this.liste()); this.I = this.etats[this.etats.length - 1].S[0];
+    if (this.n === 0) {                             // secteurs de 10° parcourus, par le plus court chemin
+      var b = Math.floor(this.angle('P') / 10), d = this.dernierBin === null ? b : this.dernierBin, m = POLA.mod(b - d + 18, 36) - 18, i;
+      for (i = 0; i <= Math.abs(m); i++) this.vus[POLA.mod(d + (m < 0 ? -i : i), 18)] = 1;
+      this.dernierBin = b;
+    }
+    this.verifier(); afficher();
+  },
+  relever: function () {
+    if (this.e.bilan) return;
+    if (this.e.id === 'L2' && this.I > 1e-4) { this.message('Chercher d’abord l’extinction (I = 0) avec l’analyseur, puis relever.'); return; }
+    if (this.e.id === 'LN') {
+      if (!this.lameActive()) { this.message('Poser d’abord une lame.'); return; }
+      if (!this.croises()) { this.message('Recroiser d’abord polariseur et analyseur (90° entre leurs axes).'); return; }
+    }
+    var p = { x: this.abscisse(), y: this.ordonnee(), s: this.serie(), neutre: this.e.id === 'LN' && this.I < 1e-4 };
+    this.points = this.points.filter(function (q) { return q.x !== p.x || q.s !== p.s; }); this.points.push(p);
+    if (!this.repondu && !this.e.jeu) this.msg = '';
+    this.noter(); this.verifier(); afficher();
+  },
+  basculerCourbe: function () {
+    if (!this.courbe && (!this.revele() || ((this.e.id === 'L2' || this.e.id === 'LN') && !this.repondu))) { this.message(this.e.jeu ? 'La courbe théorique sera disponible après la correction.' : 'La courbe théorique sera disponible après la réponse.'); return; }
+    this.courbe = !this.courbe; this.verifier(); afficher();
+  },
+  verifier: function () { var c = this.e.consignes; if (!this.e.jeu) while (this.faites < c.length && c[this.faites].ok && c[this.faites].ok(this)) this.faites++; },
+
+  // --- bilan : gardé jusqu'à « Nouvel étudiant ». Une partie déjà terminée n'est remplacée que par
+  // une nouvelle partie terminée (mêmes règles que la version VR) ---
+  noter: function (juste, rep) {
+    var P = this.bilan.parties, k = this.n, x = this.rec, vieux;
+    if (this.e.jeu || this.e.bilan || this.repondu) return;
+    if (!x) x = this.rec = { points: [], essais: 0, reps: [], juste: false, fini: false, src: this.src };
+    x.points = this.points.slice();
+    if (juste !== undefined) { x.essais++; x.reps.push(rep); x.juste = juste; x.fini = juste || k === 0; }
+    vieux = P[k]; if (!vieux || !vieux.fini || x.fini) P[k] = x;
+  },
+  resume: function (k) {                            // mesures d'une partie, en une ligne
+    var x = this.bilan.parties[k], id = ETAPES[k].id, p = x ? x.points : [], v = function (a) { return virgule(a, 3); };
+    var ys = function (l) { return l.map(function (q) { return q.y; }); }, max = function (l) { return Math.max.apply(0, ys(l)); }, min = function (l) { return Math.min.apply(0, ys(l)); };
+    var serie = function (n) { return p.filter(function (q) { return q.s === n; }); };
+    if (!p.length) return 'Aucune mesure.';
+    if (k === 0) return p.length + (p.length > 1 ? ' points. ' : ' point. ') + 'Imax = ' + v(max(p)) + ' mW, Imin = ' + v(min(p)) + ' mW, T mesuré = ' + virgule((max(p) - min(p)) / (max(p) + min(p)), 2) + '.';
+    if (k === 1) {
+      var de = function (a) { var q = p.filter(function (q) { return q.x === a; })[0]; return q ? v(q.y) + ' mW' : 'non relevé'; };
+      return p.length + (p.length > 1 ? ' points. ' : ' point. ') + 'I₀ (θ = 0°) : ' + de(0) + '. θ = 60° : ' + de(60) + '. θ = 90° : ' + de(90) + '.';
+    }
+    if (id === 'LN') return ['L2', 'L4'].map(function (n) {
+      var l = serie(ELEMENTS[n].nom).filter(function (q) { return q.neutre; }).map(function (q) { return q.x; }).sort(function (a, b) { return a - b; });
+      return ELEMENTS[n].nom + ' : ' + (l.length ? 'extinctions à ' + l.join('° et ') + '°' : 'non mesurée');
+    }).join('. ') + '.';
+    if (id === 'L2') { var l2 = p.slice().sort(function (a, b) { return a.x - b.x; });
+      return 'α → rotation : ' + l2.slice(0, 6).map(function (q) { return q.x + '° → ' + q.y + '°'; }).join(', ') + (l2.length > 6 ? '…' : '.'); }
+    var noms = []; p.forEach(function (q) { if (noms.indexOf(q.s) < 0) noms.push(q.s); });
+    noms = noms.filter(function (n) { return serie(n).length > 1; }).slice(-3);
+    return noms.length ? noms.map(function (n) { var l = serie(n); return n + (max(l) - min(l) < 1e-3 ? ' : I constante, ' : ' : I de ' + v(min(l)) + ' à ') + v(max(l)) + ' mW'; }).join('. ') + '.' : p.length + ' points.';
+  },
+  verdict: function (k) {
+    var x = this.bilan.parties[k];
+    if (!x) return ['Non commencée', ''];
+    if (!x.fini) return ['Non terminée' + (x.essais ? ', ' + x.essais + ' essai' + (x.essais > 1 ? 's' : '') : ''), 'att'];
+    if (k === 0) return [x.juste ? '✓ Réponse juste' : '✗ Réponse fausse', x.juste ? 'ok' : 'non'];
+    return ['✓ Juste ' + (x.essais === 1 ? 'au 1er essai' : 'après ' + x.essais + ' essais'), x.essais === 1 ? 'ok' : 'att'];
+  },
+  jeuNiveau: function (n) {
+    var l = this.bilan.jeu.filter(function (q) { return q.n === n; }), f = function (c) { return l.reduce(function (a, q) { return a + q[c]; }, 0); };
+    return { nb: l.length, pts: f('pts'), sur: f('sur'), l: l };
+  },
+
+  // --- questions des étapes 1 à 5 ---
+  bonne: function () { return this.n === 0 ? (this.src.type === 'nat' ? 0 : 1) : this.e.bonne; },
+  repondre: function (i) {
+    var e = this.e, c = e.consignes, juste = i === this.bonne(), t;
+    if (this.repondu) return;
+    if (!c[this.faites] || !c[this.faites].quiz) { this.message('Terminer d’abord les consignes.'); return; }
+    this.noter(juste, e.reponses[i]);
+    if (this.n === 0) {
+      t = this.src.type === 'nat'
+        ? 'Laser non polarisé : I est constante, T = 0. Une lumière circulaire donnerait le même résultat : l’étape 5 montre comment les distinguer.'
+        : 'Laser partiellement polarisé : T = ' + virgule(this.src.p, 2) + ', maximum à ' + this.src.psi + '°.';
+      this.msg = (juste ? 'Exact. ' : 'Non. ') + t; this.msgCol = juste ? 'ok' : 'non';
+    } else if (!juste) { this.message('Non. ' + e.faux, 'non'); return; }
+    else { this.msg = 'Exact. ' + e.juste; this.msgCol = 'ok'; }
+    this.repondu = true; this.faites = c.length; if (juste) this.fini[this.n] = true;
+    this.calculer();
+  },
+  nouveau: function () {                            // deux clics, pour ne pas effacer un bilan par erreur
+    if (!this.sur2) { this.sur2 = true; this.message('Ce bilan sera effacé. Cliquer encore une fois pour confirmer.', 'non'); return; }
+    this.bilan = { debut: Date.now(), parties: {}, jeu: [] }; this.fini = []; this.niveau = 1; $('nom').value = ''; this.ouvrir(0); scrollTo(0, 0);
+  },
+  message: function (t, col) { this.msg = t; this.msgCol = col || ''; afficher(); },
+
+  // --- jeu ---
+  tirer: function () {
+    var avant = this.src && this.src.jeu ? this.src.type : '', t, p = 1, psi = 5 * Math.floor(Math.random() * 36), chi = 0, s = hasard([1, -1]);
+    do t = hasard(TYPES); while (t === avant);
+    if (t === 'nat') p = 0;
+    if (t === 'part') p = hasard([0.3, 0.4, 0.5, 0.6, 0.7]);
+    if (t === 'circ') { chi = 45 * s; psi = 0; }
+    if (t === 'ell') chi = s * hasard([15, 20, 25, 30]);
+    this.src = { jeu: true, type: t, p: p, psi: psi, chi: chi, sens: s, etat: POLA.source(P_LASER, p, psi, chi) };
+    this.corrige = false; this.rep = { type: '', angle: 0, sens: 0 }; this.points = []; this.courbe = false; this.numero++; this.msg = '';
+    this.calculer();
+  },
+  choisir: function (quoi, v) { if (this.corrige) return; this.rep[quoi] = v; this.message(''); },
+  changerNiveau: function (v) {
+    if (v === this.niveau) return;
+    if (!this.corrige && this.numero > 1) { this.message('Terminer d’abord cette lumière.'); return; }
+    this.niveau = v; this.score = this.sur = this.numero = 0; this.tirer();
+  },
+  valider: function () {
+    var r = this.rep, s = this.src, t = s.type, n2 = this.niveau === 2, m;
+    if (this.corrige) return;
+    if (!r.type) { this.message('Choisir d’abord un type de polarisation.'); return; }
+    if (n2 && aSens(r.type) && !r.sens) { this.message('Choisir aussi le sens : gauche ou droite.'); return; }
+    var s0 = this.score, d0 = this.sur, okT = r.type === t, okA = okT && POLA.ecart(r.angle, s.psi) <= TOL_ANGLE, okS = okT && r.sens === s.sens;
+    this.sur++; if (okT) this.score++;
+    if (n2 && aAngle(t)) { this.sur++; if (okA) this.score++; }
+    if (n2 && aSens(t)) { this.sur++; if (okS) this.score++; }
+    var tout = okT && (!n2 || ((!aAngle(t) || okA) && (!aSens(t) || okS)));
+    this.bilan.jeu.push({ n: this.niveau, t: t, ok: tout, pts: this.score - s0, sur: this.sur - d0, r: NOMS[r.type] + (n2 && aAngle(r.type) ? ', ' + r.angle + '°' : '') + (n2 && aSens(r.type) ? (r.sens > 0 ? ', gauche' : ', droite') : ''),
+      v: NOMS[t] + (aAngle(t) ? ', ' + s.psi + '°' : '') + (aSens(t) ? (s.sens > 0 ? ', gauche' : ', droite') : '') });
+    m = (tout ? 'Exact. ' : okT ? 'Type exact, mais pas tout. ' : 'Non. ') + 'Lumière ' + NOMS[t];
+    if (aSens(t)) m += s.sens > 0 ? ' gauche' : ' droite';
+    if (aAngle(t)) m += (t === 'rect' ? ', direction ' : ', grand axe ') + s.psi + '°';
+    if (t === 'part') m += ', T = ' + virgule(s.p, 2);
+    m += '. ' + { rect: 'L’analyseur seul donne une extinction.', circ: 'I constante, mais extinction possible avec la λ/4.', nat: 'I constante, même avec la λ/4.',
+      ell: 'Pas d’extinction seule, mais une extinction avec la λ/4 sur le grand axe.', part: 'Aucune extinction, même avec la λ/4.' }[t];
+    this.corrige = true; this.msg = m; this.msgCol = tout ? 'ok' : okT ? '' : 'non';
+    this.calculer();
+  }
+};
+
+// ============ AFFICHAGE ============
+function nomEtat(e) {
+  var d = POLA.decrire(e), t = NOMS[d.type];
+  if (d.type === 'circ' || d.type === 'ell') t += d.chi > 0 ? ' gauche' : ' droite';
+  if (d.type === 'rect') t += ' à ' + Math.round(d.psi) % 180 + '°';
+  if (d.type === 'ell' || d.type === 'part') t += ', axe à ' + Math.round(d.psi) % 180 + '°';
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+// l'état de polarisation vu face à la lumière : vertical vers le haut, axe z vers la gauche ; R = rayon pour 1 mW
+function dessinEtat(e, R) {
+  var d = POLA.decrire(e), J = e.J, h = '', k, a, u, l = [];
+  if (d.type === 'eteint') return '';
+  if (d.type === 'nat' || d.type === 'part') {      // des directions, plus longues sur l'axe favorisé
+    for (k = 0; k < 9; k++) {
+      a = k * Math.PI / 9; u = R * Math.sqrt(Math.min(1, d.I / 2) * (1 + d.p * Math.cos(2 * (a - d.psi * RAD))) / (1 + d.p));
+      h += 'M' + (-u * Math.sin(a)).toFixed(1) + ' ' + (-u * Math.cos(a)).toFixed(1) + 'L' + (u * Math.sin(a)).toFixed(1) + ' ' + (u * Math.cos(a)).toFixed(1);
+    }
+    return '<path d="' + h + '" fill="none" stroke="#ffe14a" stroke-width="2"/>';
+  }
+  u = d.I > 1.0001 ? R / Math.sqrt(2) : R;          // la source du jeu fait 2 mW
+  var pt = function (f) { var c = Math.cos(f), s = Math.sin(f); return [-u * (J[2] * c - J[3] * s), -u * (J[0] * c - J[1] * s)]; };
+  for (k = 0; k <= 72; k++) { a = pt(k * Math.PI / 36); l.push(a[0].toFixed(1) + ' ' + a[1].toFixed(1)); }
+  h = '<path d="M' + l.join('L') + '" fill="none" stroke="#ffe14a" stroke-width="3.5" stroke-linejoin="round"/>';
+  if (d.type !== 'rect') [0.9, 0.9 + Math.PI].forEach(function (f) {      // flèches du sens de rotation
+    var x = pt(f), y = pt(f + 0.05);
+    h += '<path d="M9 0L-6-8L-6 8Z" fill="#ffe14a" transform="translate(' + x + ') rotate(' + Math.atan2(y[1] - x[1], y[0] - x[0]) / RAD + ')"/>';
+  });
+  return h;
+}
+var GRAD = (function () {
+  var p = '', i, a, r;
+  for (i = 0; i < 36; i++) { a = i * 10 * RAD; r = i % 3 ? 85 : 80; p += 'M' + (-90 * Math.sin(a)).toFixed(1) + ' ' + (-90 * Math.cos(a)).toFixed(1) + 'L' + (-r * Math.sin(a)).toFixed(1) + ' ' + (-r * Math.cos(a)).toFixed(1); }
+  return '<circle r="99" fill="#0b2a24"/><path d="' + p + '" stroke="#cfe3dc" stroke-width="1.5"/>';
+})();
+var CHIFFRES = (function () {
+  var h = '';
+  [0, 90, 180, 270].forEach(function (d) { h += '<text x="' + (-69 * Math.sin(d * RAD)).toFixed(1) + '" y="' + (-69 * Math.cos(d * RAD) + 5).toFixed(1) + '" text-anchor="middle" font-size="14" fill="#cfe3dc" stroke="#0b2a24" stroke-width="5" paint-order="stroke">' + d + '</text>'; });
+  return h;
+})();
+function construireMontures() {
+  var libre = tp.e.jeu || tp.e.id === 'LN', h = '', l = tp.lameActive();
+  function carte(k) {
+    var e = ELEMENTS[k], axe = e.rapide
+      ? '<path id="lent-' + k + '" d="M-58 0H58" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/><path d="M0-50V50" stroke="' + e.c + '" stroke-width="5"/><path d="M0-64L-9-46H9ZM0 64L-9 46H9Z" fill="' + e.c + '"/>'
+      : '<path d="M0-98V98" stroke="' + e.c + '" stroke-width="5" stroke-opacity=".9"/>';
+    h += '<div class="monture" style="--c:' + e.c + '"><h3>' + e.nom + '</h3><svg id="cad-' + k + '" data-k="' + k + '" viewBox="-104 -104 208 208" tabindex="0" role="slider" aria-label="' + e.nom + ', angle en degrés" aria-valuemin="0" aria-valuemax="359">' + GRAD +
+      '<g id="rot-' + k + '"><circle r="96" fill="none" stroke="' + e.c + '" stroke-width="8"/><g id="axe-' + k + '">' + axe + '</g><path d="M0-86L-8-103H8Z" fill="#fff"/></g>' + CHIFFRES + '<g id="eta-' + k + '"></g></svg>' +
+      '<div class="valeur"><input id="ang-' + k + '" type="number" step="1" inputmode="numeric" aria-label="Angle, ' + e.nom + '"><span>°</span></div><div class="pas">' +
+      [-10, 10, -1, 1].map(function (d) { return '<button id="pas-' + k + d + '" data-k="' + k + '" data-d="' + d + '" aria-label="' + e.nom + ' ' + (d < 0 ? 'moins ' : 'plus ') + Math.abs(d) + ' degrés">' + (d < 0 ? '−' : '+') + Math.abs(d) + '°</button>'; }).join('') +
+      '</div><p class="etat" id="txt-' + k + '"></p>' + (libre && k !== 'A' && (tp.e.jeu || k !== 'P') ? '<button data-pose="' + k + '" id="ret-' + k + '">Retirer</button>' : '') + '</div>';
+  }
+  function place(t, ks) { h += '<div class="libre-place"><h3>' + t + '</h3>' + ks.map(function (k) { return '<button data-pose="' + k + '" id="pose-' + k + '">Poser ' + (k === 'P' ? 'un polariseur' : 'la ' + (k === 'L2' ? 'λ/2' : 'λ/4')) + '</button>'; }).join('') + '</div>'; }
+  if (tp.actifs.indexOf('P') >= 0) carte('P'); else if (tp.e.jeu) place('Place libre', ['P']);
+  if (l) carte(l); else if (libre) place('Place libre', ['L2', 'L4']);
+  if (tp.actifs.indexOf('A') >= 0) carte('A');
+  poserHtml($('montures'), h);
+}
+function afficher() {
+  var e = tp.e, ln = e.id === 'LN', montre = tp.montreChamp();
+  poserHtml($('nav'), ETAPES.map(function (x, i) { return '<button id="nav-' + i + '"' + (i === tp.n ? ' aria-current="page"' : '') + '>' + x.bouton + (tp.fini[i] ? ' ✓' : '') + '</button>'; }).join(''));
+  var na = $('nav-' + tp.n), nv = $('nav'); if (nv.dataset.n !== String(tp.n)) { nv.dataset.n = tp.n; nv.scrollLeft = na.offsetLeft - nv.offsetLeft - 40; }
+  $('scene').hidden = $('travail').hidden = !!e.bilan; $('bilan').hidden = !e.bilan;
+  // consignes
+  poserHtml($('consignes'), '<h2>' + e.titre + '</h2><p class="intro">' + e.intro + '</p><ol>' + e.consignes.map(function (x, i) {
+    var libre = e.jeu || e.bilan, fait = !libre && i < tp.faites, ici = !libre && i === tp.faites;
+    return '<li class="' + (libre ? 'libre' : fait ? 'fait' : ici ? 'ici' : '') + '"' + (ici ? ' aria-current="step"' : '') + '><b>' + (fait ? '✓' : i + 1) + '</b><span>' + x.t + '</span></li>';
+  }).join('') + '</ol><div class="rang">' + (e.bilan ? '' : e.jeu ? bouton('btn-aide', tp.aide ? 'Fermer l’aide' : 'Aide', { p: tp.aide }) : bouton('btn-recommencer', 'Recommencer l’étape')) + '</div>' +
+    (tp.aide ? '<ol>' + AIDE_JEU.map(function (t) { return '<li class="libre"><b>•</b><span>' + t + '</span></li>'; }).join('') + '</ol>' : ''));
+  // question ou réponse du jeu
+  var h, r = tp.rep, n2 = tp.niveau === 2;
+  if (e.bilan) {
+    var f = 0, u = 0; [0, 1, 2, 3, 4].forEach(function (k) { var x = tp.bilan.parties[k]; if (x && x.fini) { f++; if (x.juste && x.essais === 1) u++; } });
+    h = '<h3>En résumé</h3><p>Parties terminées : ' + f + ' / 5</p><p>Réponses justes au 1er essai : ' + u + ' / 5</p><p>Score du jeu : ' + scoreJeu().t + '</p>';
+  } else if (!e.jeu) {
+    h = '<h3>' + e.question + '</h3><div class="rang pile">' + e.reponses.map(function (t, i) { return bouton('rep-' + i, t, { c: tp.repondu && i === tp.bonne() ? 'juste' : '' }); }).join('') + '</div>';
+  } else {
+    h = '<p class="score">Lumière n° ' + tp.numero + ', score ' + tp.score + ' / ' + tp.sur + '</p><div class="rang">' + bouton('niv-1', 'Niveau 1', { p: !n2 }) + bouton('niv-2', 'Niveau 2', { p: n2 }) + '</div><h3 style="margin-top:12px">' + (n2 ? 'Quel type, quel angle, quel sens ?' : 'Quel est le type de polarisation ?') + '</h3><div class="rang">' +
+      TYPES.map(function (t) { return bouton('type-' + t, NOMS[t].charAt(0).toUpperCase() + NOMS[t].slice(1), { p: r.type === t }); }).join('') + '</div>';
+    if (n2 && aAngle(r.type)) h += '<label for="rep-angle">' + (r.type === 'rect' ? 'Direction' : 'Grand axe') + ' <input id="rep-angle" type="number" step="1" inputmode="numeric"> °</label>';
+    if (n2 && aSens(r.type)) h += '<div class="rang">' + bouton('sens-g', 'Gauche ↺', { p: r.sens === 1 }) + bouton('sens-d', 'Droite ↻', { p: r.sens === -1 }) + '</div>';
+  }
+  poserHtml($('question'), h);
+  if ($('rep-angle')) { if (document.activeElement !== $('rep-angle')) $('rep-angle').value = r.angle; $('rep-angle').disabled = tp.corrige; }
+  $('msg').textContent = tp.msg; $('msg').className = tp.msgCol;
+  poserHtml($('suite'), e.bilan ? bouton('btn-copier-bilan', 'Copier le bilan', { c: 'fort' }) + (SEUL ? bouton('btn-imprimer', 'Imprimer ou enregistrer en PDF') : '') + bouton('btn-nouveau', 'Nouvel étudiant')
+    : e.jeu ? (tp.corrige ? bouton('btn-suivante', 'Lumière suivante', { c: 'fort' }) + bouton('btn-bilan', 'Voir le bilan') : bouton('btn-valider', 'Valider', { c: 'fort' }))
+    : tp.repondu ? (tp.n === 0 ? bouton('btn-laser', 'Tirer un nouveau laser') : '') + bouton('btn-partie', 'Partie suivante', { c: 'fort' }) : '');
+  if (e.bilan) { afficherBilan(); garder(); return; }
+  // détecteur et source
+  $('lect-i').textContent = virgule(tp.I, 4) + ' mW'; $('lect-nom').textContent = tp.I < 1e-4 ? 'Détecteur : extinction' : 'Détecteur';
+  $('lect-j').style.width = 100 * Math.min(1, tp.I / (e.ymax > 10 ? 1 : e.ymax)) + '%';
+  poserHtml($('source'), '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" fill="#174238"/>' + (tp.revele() ? dessinEtat(tp.src.etat, 40) : '<text y="16" text-anchor="middle" font-size="46" font-weight="800" fill="#ffe14a">?</text>') + '</svg><span>' + 'Lumière ' + (e.jeu ? 'de la source' : 'du laser') + '<br>' + (tp.revele() ? nomEtat(tp.src.etat) : 'à déterminer') + '</span>');
+  $('btn-champ').setAttribute('aria-pressed', tp.champ); $('btn-champ').textContent = e.jeu && !tp.corrige ? 'Champ E caché' : tp.champ ? 'Champ E affiché' : 'Champ E masqué'; $('btn-champ').disabled = e.jeu && !tp.corrige;
+  // cadrans
+  construireMontures();
+  tp.actifs.forEach(function (k, i) {
+    var a = tp.angle(k), s = tp.etats[i + 1], inp = $('ang-' + k);
+    $('rot-' + k).setAttribute('transform', 'rotate(' + -a + ')');
+    if (ELEMENTS[k].rapide) {                       // repère de l'axe rapide : caché tant qu'on cherche les lignes neutres
+      $('axe-' + k).setAttribute('transform', 'rotate(' + -tp.deca[k] + ')'); $('axe-' + k).style.display = ln && !tp.repondu ? 'none' : ''; $('lent-' + k).style.display = ln ? '' : 'none';
+    }
+    $('eta-' + k).innerHTML = montre ? dessinEtat(s, 52) : '';
+    $('txt-' + k).textContent = montre ? nomEtat(s) : '';
+    if (document.activeElement !== inp) inp.value = a;
+    $('cad-' + k).setAttribute('aria-valuenow', a);
+  });
+  var t = '';
+  if (tp.n === 1 || e.id === 'L4') t = 'θ = analyseur − polariseur = ' + POLA.mod(tp.angle('A') - tp.angle('P'), 180) + '°';
+  if (e.id === 'L4') t = 'α = ' + tp.alpha() + '°, analyseur − polariseur = ' + POLA.mod(tp.angle('A') - tp.angle('P'), 180) + '°';
+  if (e.id === 'L2') t = 'α = axe rapide − polariseur = ' + tp.alpha() + '°';
+  $('reperes').textContent = t;
+  $('btn-courbe').setAttribute('aria-pressed', tp.courbe);
+  $('btn-annuler').disabled = $('btn-effacer').disabled = $('btn-copier').disabled = !tp.points.length;
+  graphe(); tableau(); banc.sale = true; garder();
+}
+function graphe() {
+  var sv = $('graphe'), w = sv.clientWidth, e = tp.e; if (!w || e.bilan) return;
+  sv.innerHTML = tracer({ e: e, n: tp.n, points: tp.points, serie: tp.serie(), courbe: tp.courbe && (e.id !== 'LN' || tp.lameActive()),
+    ici: (e.id === 'LN' ? tp.lameActive() : e.id !== 'L2' || tp.I <= 1e-4) && [tp.abscisse(), tp.ordonnee()] }, w, sv.clientHeight);
+}
+// d : { e, n, points, serie, courbe, ici } ; ici = réglage en cours
+function tracer(q0, w, H0) {
+  var e = q0.e, g = 48, dr = 14, ha = 34, b = 46, X = e.xmax || 180, Y = e.ymax, W = w - g - dr, H = H0 - ha - b, i, v, s = q0.serie, h = '', d;
+  var px = function (x) { return +(g + x / X * W).toFixed(1); }, py = function (y) { return +(ha + H - y / Y * H).toFixed(1); };
+  var txt = function (x, y, t, a, c) { return '<text x="' + x + '" y="' + y + '" text-anchor="' + (a || 'start') + '"' + (c ? ' class="' + c + '"' : '') + '>' + t + '</text>'; };
+  h += txt(2, 16, e.axeY || 'Intensité I (mW)', 'start', 't');
+  if (q0.n === 0 && q0.points.length > 1) { v = q0.points.map(function (p) { return p.y; }); h += txt(w - dr, 16, 'Imax ' + virgule(Math.max.apply(0, v), 3) + ', Imin ' + virgule(Math.min.apply(0, v), 3), 'end'); }
+  else if (s && !e.jeu) h += txt(w - dr, 16, s, 'end');
+  for (i = 0; i <= 4; i++) { v = Y * i / 4; h += '<path d="M' + g + ' ' + py(v) + 'H' + (w - dr) + '" stroke="var(--trait)"/>' + txt(g - 7, py(v) + 5, Y > 10 ? v : virgule(v, 2), 'end'); }
+  for (i = 0; i <= 6; i++) { v = X * i / 6; h += '<path d="M' + px(v) + ' ' + py(0) + 'v5" stroke="var(--gris)"/>' + txt(px(v), py(0) + 20, v, 'middle'); }
+  h += txt(g + W / 2, H0 - 6, e.axeX, 'middle');
+  if (q0.courbe) {
+    for (d = [], i = 0; i <= 90; i++) { v = X * i / 90; d.push(px(v) + ' ' + py(tp.theorie(v))); }
+    h += '<path d="M' + d.join('L') + '" fill="none" stroke="var(--ink)" stroke-width="2"/>';
+  }
+  // série du réglage actuel en plein, séries précédentes en creux avec leur nom
+  var noms = {}, pris = [];
+  q0.points.forEach(function (p) {
+    var ici = e.id === 'L2' || p.s === s;
+    h += '<circle cx="' + px(p.x) + '" cy="' + py(p.y) + '" r="' + (ici ? 5.5 : 4) + '" fill="' + (ici ? 'var(--mesure)' : 'var(--bg)') + '" stroke="' + (ici ? 'var(--bg)' : 'var(--gris)') + '" stroke-width="1.5"><title>' + p.x + '° ; ' + (Y > 10 ? p.y + '°' : virgule(p.y, 4) + ' mW') + '</title></circle>';
+    if (!ici && (!noms[p.s] || p.x > noms[p.s].x)) noms[p.s] = p;
+  });
+  Object.keys(noms).slice(-4).forEach(function (k) {
+    var p = noms[k], y = py(p.y) - 13, l = k.length * 6.8; while (pris.some(function (q) { return Math.abs(q - y) < 15; })) y -= 15; pris.push(y);
+    h += txt(Math.max(g + 3, Math.min(w - dr - l, px(p.x) - l / 2)), Math.max(ha, y), k);
+  });
+  // réglage en cours : anneau
+  if (q0.ici) h += '<circle cx="' + px(q0.ici[0]) + '" cy="' + py(q0.ici[1]) + '" r="9" fill="none" stroke="#e8a800" stroke-width="3"/>';
+  return h;
+}
+function lignes(e, pts) {
+  var avecS = pts.some(function (p) { return p.s; }), l = [(avecS ? ['Réglage'] : []).concat([e.axeX, e.axeY || 'Intensité I (mW)'])];
+  pts.slice().sort(function (a, b) { return a.s < b.s ? -1 : a.s > b.s ? 1 : a.x - b.x; }).forEach(function (p) { l.push((avecS ? [p.s] : []).concat([p.x, e.ymax > 10 ? p.y : virgule(p.y, 4)])); });
+  return l;
+}
+function tableau() {
+  $('t-titre').textContent = 'Tableau des mesures (' + tp.points.length + ')';
+  poserHtml($('table'), lignes(tp.e, tp.points).map(function (l, i) { return '<tr>' + l.map(function (c) { return i ? '<td>' + c + '</td>' : '<th>' + c + '</th>'; }).join('') + '</tr>'; }).join(''));
+}
+
+// ============ LE BANC, dessiné en perspective, avec le champ E animé ============
+// x : axe du faisceau, y : vertical, z : vers l'avant du banc. On regarde les montures du côté où arrive la lumière.
+var banc = {
+  cv: $('banc'), sale: true, t: 0, PHI: 42 * RAD, TH: 5 * RAD, R: 0.165, X: { P: -0.6, L2: -0.04, L4: -0.04, A: 0.52 }, x0: -0.98, x1: 1.0,
+  taille: function () {
+    var r = Math.min(2, window.devicePixelRatio || 1), w = this.cv.clientWidth, h = this.cv.clientHeight;
+    this.cv.width = w * r; this.cv.height = h * r; this.r = r; this.w = w; this.h = h;
+    this.s = Math.min(w / 2.02, h / 0.66); this.ox = w / 2 - 0.02 * this.s; this.oy = h * (w < 560 ? 0.55 : 0.47); this.sale = true;
+  },
+  p: function (x, y, z) {
+    var c = Math.cos(this.PHI), s = Math.sin(this.PHI), t = Math.sin(this.TH);
+    return [this.ox + this.s * (x * c - z * s), this.oy - this.s * (y * Math.cos(this.TH) - x * t * s - z * t * c)];
+  },
+  // angle, dans le plan de la monture k, du point (X, Y) de l'écran ; r = distance au centre
+  viser: function (k, X, Y) {
+    var o = this.p(this.X[k], 0, 0), z = -(X - o[0]) / (this.s * Math.sin(this.PHI)), y = (-(Y - o[1]) / this.s + z * Math.sin(this.TH) * Math.cos(this.PHI)) / Math.cos(this.TH);
+    return { a: Math.atan2(z, y) / RAD, r: Math.hypot(y, z) };
+  },
+  poly: function (l, plein, trait, ep) {
+    var c = this.c, self = this; c.beginPath(); l.forEach(function (q, i) { var a = self.p(q[0], q[1], q[2]); if (i) c.lineTo(a[0], a[1]); else c.moveTo(a[0], a[1]); });
+    if (plein) { c.closePath(); c.fillStyle = plein; c.fill(); } if (trait) { c.strokeStyle = trait; c.lineWidth = ep; c.stroke(); }
+  },
+  rond: function (x, r, y0) { var l = [], i; for (i = 0; i <= 48; i++) l.push([x, (y0 || 0) + r * Math.cos(i * Math.PI / 24), r * Math.sin(i * Math.PI / 24)]); return l; },
+  boite: function (x1, x2, y1, y2, z, a, b, d) {    // dessus, avant, bout droit
+    this.poly([[x1, y2, -z], [x2, y2, -z], [x2, y2, z], [x1, y2, z]], a); this.poly([[x1, y1, z], [x2, y1, z], [x2, y2, z], [x1, y2, z]], b); this.poly([[x2, y1, z], [x2, y1, -z], [x2, y2, -z], [x2, y2, z]], d);
+  },
+  cylindre: function (x1, x2, r, corps, clair, bout) {
+    this.poly([[x1, 0, 0], [x2, 0, 0]], null, corps, 2 * r * this.s); this.poly(this.rond(x1, r), corps); this.poly([[x1, r * 0.5, 0], [x2, r * 0.5, 0]], null, clair, r * 0.3 * this.s); this.poly(this.rond(x2, r), bout);
+  },
+  pied: function (x, haut, coul) { this.boite(x - 0.05, x + 0.05, -0.255, -0.225, 0.07, '#c3d0cb', coul, '#6f827b'); this.poly([[x, -0.225, 0], [x, haut, 0]], null, '#9fb0aa', 0.026 * this.s); },
+  faisceau: function (x1, x2, e) {
+    if (e.S[0] < 1e-5) return; var o = 0.15 + 0.8 * Math.sqrt(e.S[0] / P_LASER);
+    this.c.globalAlpha = o * 0.25; this.poly([[x1, 0, 0], [x2, 0, 0]], null, '#4dff7a', 0.034 * this.s);
+    this.c.globalAlpha = o; this.poly([[x1, 0, 0], [x2, 0, 0]], null, '#7dffa0', Math.max(1.5, 0.011 * this.s)); this.c.globalAlpha = 1;
+  },
+  champ: function (x1, x2, e) {
+    if (e.S[0] < 1e-5) return;
+    var c = this.c, amp = 0.115 / Math.sqrt(P_LASER), p = POLA.taux(e), J = e.J, l = [], x, f, y, z, r, a, w, self = this;
+    for (x = x1 + 0.014; x < x2 - 0.012; x += 0.008) {
+      f = 2 * Math.PI * (this.t / PERIODE_VUE - x / LAMBDA_VUE); y = J[0] * Math.cos(f) - J[1] * Math.sin(f); z = J[2] * Math.cos(f) - J[3] * Math.sin(f);
+      if (p < 0.99) {                               // partie non polarisée : direction et phase changent au hasard
+        r = Math.sqrt(e.S[0] * (1 - p)); a = 0.31 * f + 2.3 * Math.sin(0.43 * f) + 1.7 * Math.sin(0.27 * f + 2);
+        w = r * Math.cos(f + 1.9 * Math.sin(0.37 * f) + 1.3 * Math.sin(0.61 * f + 1)); y += w * Math.cos(a); z += w * Math.sin(a);
+      }
+      l.push([x, y * amp, z * amp]);
+    }
+    c.beginPath(); l.forEach(function (q, i) { if (i % 2) return; var a = self.p(q[0], 0, 0), b = self.p(q[0], q[1], q[2]); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); });
+    c.strokeStyle = '#43b96a'; c.lineWidth = 1.2; c.stroke(); c.lineJoin = 'round'; this.poly(l, null, '#ffe14a', 2.2);
+  },
+  monture: function (k) {
+    var x = this.X[k], e = ELEMENTS[k], a = (tp.angle(k) + (e.rapide ? tp.deca[k] : 0)) * RAD, R = this.R, i, c = this.c, m = tp.angle(k) * RAD, r;
+    this.pied(x, -R, e.c);
+    c.globalAlpha = 0.16; this.poly(this.rond(x, R), e.c); c.globalAlpha = 1;
+    this.poly(this.rond(x - 0.014, R), null, '#061a16', 0.03 * this.s); this.poly(this.rond(x, R), null, e.c, 0.024 * this.s);
+    for (i = 0; i < 36; i++) { r = R + (i % 3 ? 0.026 : 0.034); this.poly([[x, (R + 0.016) * Math.cos(i * 10 * RAD), (R + 0.016) * Math.sin(i * 10 * RAD)], [x, r * Math.cos(i * 10 * RAD), r * Math.sin(i * 10 * RAD)]], null, '#a9c2b9', 1); }
+    var u = function (d, l) { return [x, d * Math.cos(a) - l * Math.sin(a), d * Math.sin(a) + l * Math.cos(a)]; };
+    if (!e.rapide) this.poly([u(-R, 0), u(R, 0)], null, '#ffffff', 2.5);
+    else {
+      if (tp.e.id !== 'LN' || tp.repondu) {
+        this.poly([u(-0.1, 0), u(0.1, 0)], null, e.c, 3); this.poly([u(0.14, 0), u(0.1, 0.018), u(0.1, -0.018)], e.c); this.poly([u(-0.14, 0), u(-0.1, 0.018), u(-0.1, -0.018)], e.c);
+      }
+      this.poly([[x, (R - 0.02) * Math.cos(m), (R - 0.02) * Math.sin(m)], [x, (R + 0.016) * Math.cos(m), (R + 0.016) * Math.sin(m)]], null, '#ffffff', 4);
+    }
+  },
+  dessiner: function () {
+    var c = this.c = this.cv.getContext('2d'), self = this, xs = [this.x0], i, a = tp.actifs, montre = tp.montreChamp(); if (!this.w || tp.e.bilan) return;
+    c.setTransform(this.r, 0, 0, this.r, 0, 0); c.clearRect(0, 0, this.w, this.h); c.lineCap = 'butt';
+    this.poly([[-3, -0.29, -0.5], [3, -0.29, -0.5], [3, -0.29, 1.4], [-3, -0.29, 1.4]], '#123b32');
+    this.boite(-1.3, 1.24, -0.285, -0.255, 0.045, '#b9c7c2', '#8b9d96', '#6f827b');
+    this.pied(-1.12, -0.05, '#8b9d96'); this.cylindre(-1.27, this.x0, 0.062, '#46534f', '#66756f', '#2a3431'); this.poly(this.rond(this.x0, 0.02), '#7dffa0');
+    a.forEach(function (k) { xs.push(self.X[k]); }); xs.push(this.x1);
+    for (i = 0; i < tp.etats.length; i++) {
+      this.faisceau(xs[i], xs[i + 1], tp.etats[i]);
+      if (montre && (i || tp.revele())) this.champ(xs[i], xs[i + 1], tp.etats[i]);
+      if (a[i]) this.monture(a[i]);
+    }
+    this.pied(1.08, -0.05, '#8b9d96'); this.cylindre(this.x1, 1.16, 0.075, '#46534f', '#66756f', '#2a3431');
+    // noms sous les pieds
+    c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = '600 ' + (this.w < 560 ? 13 : 15) + 'px "Sofia Sans","Segoe UI",Arial,sans-serif';
+    a.forEach(function (k) { var q = self.p(self.X[k], self.R + 0.05, 0); c.fillText(ELEMENTS[k].nom, q[0], q[1] - 2); });
+  }
+};
+
+// ============ BILAN ============
+var SEUL = window.parent === window;                // l'impression par bouton est refusée quand la page est ouverte dans claude.ai
+function minutes() { return Math.max(1, Math.round((Date.now() - tp.bilan.debut) / 60000)); }
+function detailLaser(k, x) { return k === 0 && x && x.fini ? (x.src.type === 'nat' ? ' Laser non polarisé.' : ' Laser partiellement polarisé, T = ' + virgule(x.src.p, 2) + ', maximum à ' + x.src.psi + '°.') : ''; }
+function lignesJeu() { return [['Niveau', 'Réponse donnée', 'Lumière réelle', 'Points']].concat(tp.bilan.jeu.map(function (q) { return [q.n, q.r, q.v, q.pts + ' / ' + q.sur]; })); }
+function scoreJeu() { var a = tp.jeuNiveau(1), b = tp.jeuNiveau(2); return { nb: a.nb + b.nb, t: a.nb + b.nb ? (a.pts + b.pts) + ' / ' + (a.sur + b.sur) : 'non joué', d: [a, b].map(function (z, i) { return 'Niveau ' + (i + 1) + ' : ' + (z.nb ? z.pts + ' / ' + z.sur + ' sur ' + z.nb + ' lumière' + (z.nb > 1 ? 's' : '') : 'non joué') + '.'; }).join(' ') }; }
+function htmlTable(l) { return '<div class="scroll"><table>' + l.map(function (x, i) { return '<tr>' + x.map(function (c) { return i ? '<td>' + c + '</td>' : '<th>' + c + '</th>'; }).join('') + '</tr>'; }).join('') + '</table></div>'; }
+function afficherBilan() {
+  var h = '', d = new Date(), w = $('bilan').clientWidth;
+  $('b-date').textContent = d.toLocaleDateString('fr-FR') + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ', durée ' + minutes() + ' min';
+  ETAPES.forEach(function (e, k) {
+    if (e.jeu || e.bilan) return;
+    var x = tp.bilan.parties[k], v = tp.verdict(k), p = x ? x.points : [];
+    h += '<article><div class="tete"><h3>' + e.titre + '</h3><strong class="' + v[1] + '">' + v[0] + '</strong></div>' + (x ? '<p>' + tp.resume(k) + detailLaser(k, x) + '</p>' : '') +
+      (x && x.reps.length ? '<p>' + e.question + ' <b>' + x.reps.join(', puis ') + '</b></p>' : '') +
+      (p.length ? '<div class="duo"><svg style="height:230px;font-size:13px" class="g">' + tracer({ e: e, n: k, points: p, serie: p[p.length - 1].s }, w > 760 ? Math.min(560, (w - 48) * 0.55) : w - 32, 230) + '</svg>' + htmlTable(lignes(e, p)) + '</div>' : '') + '</article>';
+  });
+  var j = scoreJeu();
+  h += '<article><div class="tete"><h3>6. Jeu : la lumière inconnue</h3><strong>' + (j.nb ? 'Score ' + j.t : 'Non commencé') + '</strong></div>' + (j.nb ? '<p>' + j.d + '</p>' + htmlTable(lignesJeu()) : '') + '</article>';
+  poserHtml($('b-corps'), fr(h));
+}
+function texteBilan() {
+  var j = scoreJeu(), l = ['Bilan du TP polarisation', 'Nom(s)\t' + $('nom').value.trim(), $('b-date').textContent, ''];
+  ETAPES.forEach(function (e, k) {
+    if (e.jeu || e.bilan) return; var x = tp.bilan.parties[k];
+    l.push(e.titre + '\t' + tp.verdict(k)[0]);
+    if (x) { l.push(tp.resume(k) + detailLaser(k, x)); if (x.reps.length) l.push(e.question + '\t' + x.reps.join(', puis ')); if (x.points.length) lignes(e, x.points).forEach(function (t) { l.push(t.join('\t')); }); }
+    l.push('');
+  });
+  l.push('6. Jeu\t' + (j.nb ? 'Score ' + j.t : 'Non commencé')); if (j.nb) lignesJeu().forEach(function (t) { l.push(t.join('\t')); });
+  return l.join('\n');
+}
+function copier(b, t) {
+  var avant = b.dataset.t || (b.dataset.t = b.textContent), fin = function (x) { b.textContent = x; setTimeout(function () { b.textContent = avant; }, 1800); }, non = function () { fin('Copie refusée par le navigateur'); };
+  try { navigator.clipboard.writeText(t).then(function () { fin('Copié'); }, non); } catch (x) { non(); }
+}
+
+// ============ COMMANDES ============
+function clic(e) {
+  var b = e.target.closest('button'), id = b && b.id, m; if (!b) return;
+  if (b.dataset.d) tp.regler(b.dataset.k, tp.angle(b.dataset.k) + +b.dataset.d);
+  else if (b.dataset.pose) tp.poser(b.dataset.pose);
+  else if ((m = /^nav-(\d)$/.exec(id))) { if (+m[1] !== tp.n) tp.ouvrir(+m[1]); }
+  else if ((m = /^rep-(\d)$/.exec(id))) tp.repondre(+m[1]);
+  else if ((m = /^type-(\w+)$/.exec(id))) tp.choisir('type', m[1]);
+  else if ((m = /^niv-(\d)$/.exec(id))) tp.changerNiveau(+m[1]);
+  else ({
+    'btn-recommencer': function () { tp.ouvrir(tp.n); }, 'btn-laser': function () { tp.ouvrir(0); }, 'btn-partie': function () { tp.ouvrir(tp.n + 1); scrollTo(0, 0); },
+    'btn-aide': function () { tp.aide = !tp.aide; afficher(); }, 'btn-champ': function () { tp.champ = !tp.champ; afficher(); },
+    'btn-relever': function () { tp.relever(); }, 'btn-courbe': function () { tp.basculerCourbe(); },
+    'btn-annuler': function () { tp.points.pop(); tp.noter(); afficher(); }, 'btn-effacer': function () { tp.points = []; tp.noter(); afficher(); },
+    'btn-nouveau': function () { tp.nouveau(); }, 'btn-bilan': function () { tp.ouvrir(6); scrollTo(0, 0); }, 'btn-imprimer': function () { window.print(); },
+    'btn-copier-bilan': function () { copier(b, texteBilan()); },
+    'btn-valider': function () { tp.valider(); }, 'btn-suivante': function () { tp.tirer(); }, 'sens-g': function () { tp.choisir('sens', 1); }, 'sens-d': function () { tp.choisir('sens', -1); },
+    'btn-copier': function () { copier(b, lignes(tp.e, tp.points).map(function (l) { return l.join('\t'); }).join('\n')); }
+  }[id] || function () {})();
+}
+document.addEventListener('click', clic);
+document.addEventListener('input', function (e) {
+  if (e.target.id === 'nom') { garder(); return; }
+  var m = /^ang-(\w+)$/.exec(e.target.id), v = parseFloat(e.target.value); if (isNaN(v)) return;
+  if (m) tp.regler(m[1], v); else if (e.target.id === 'rep-angle' && !tp.corrige) { tp.rep.angle = POLA.mod(Math.round(v), 180); garder(); }
+});
+document.addEventListener('focusout', function (e) { var m = /^ang-(\w+)$/.exec(e.target.id); if (m) e.target.value = tp.angle(m[1]); });
+document.addEventListener('keydown', function (e) {
+  var k = e.target.dataset && e.target.dataset.k, d;
+  if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') e.target.blur(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === 'e') { if (!e.repeat) tp.relever(); return; }
+  if (e.target.getAttribute && e.target.getAttribute('role') === 'slider') {
+    d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+    if (d) { e.preventDefault(); tp.regler(k, tp.angle(k) + d * (e.shiftKey ? 10 : 1)); }
+  }
+});
+// tourner une monture : la main garde son écart avec l'axe, seul le mouvement compte
+var prise = null;
+function tenir(k, viser, e, el) { prise = { k: k, viser: viser, a: viser(e).a, brut: tp.angle(k) }; el.setPointerCapture(e.pointerId); }
+function bouger(e) {
+  if (!prise) return; var v = prise.viser(e); if (v.r < 0.12) return;
+  prise.brut += POLA.mod(v.a - prise.a + 180, 360) - 180; prise.a = v.a; tp.regler(prise.k, prise.brut);
+}
+function lacher() { prise = null; }
+$('montures').addEventListener('pointerdown', function (e) {
+  var s = e.target.closest('svg'); if (!s || e.button) return;
+  s.focus({ preventScroll: true }); e.preventDefault();
+  tenir(s.dataset.k, function (e) { var b = s.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 2 - 1, y = 1 - (e.clientY - b.top) / b.height * 2; return { a: Math.atan2(-x, y) / RAD, r: Math.hypot(x, y) }; }, e, s);
+});
+$('montures').addEventListener('wheel', function (e) {          // molette : seulement sur le cadran déjà sélectionné, pour ne pas gêner le défilement
+  var s = e.target.closest('svg'), d = e.deltaY || e.deltaX; if (!s || s !== document.activeElement || !d) return;
+  e.preventDefault(); tp.regler(s.dataset.k, tp.angle(s.dataset.k) + (d < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1));
+}, { passive: false });
+function surBanc(e) {
+  var b = banc.cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  return tp.actifs.filter(function (k) { return banc.viser(k, x, y).r < banc.R * 1.25; })[0];
+}
+banc.cv.addEventListener('pointerdown', function (e) {
+  var k = surBanc(e); if (!k || e.button || e.pointerType === 'touch') return;      // au doigt, on tourne les cadrans
+  tenir(k, function (e) { var b = banc.cv.getBoundingClientRect(), v = banc.viser(k, e.clientX - b.left, e.clientY - b.top); return { a: v.a, r: v.r / banc.R }; }, e, banc.cv);
+});
+banc.cv.addEventListener('pointermove', function (e) { banc.cv.style.cursor = prise ? 'grabbing' : surBanc(e) ? 'grab' : ''; });
+document.addEventListener('pointermove', bouger); document.addEventListener('pointerup', lacher); document.addEventListener('pointercancel', lacher);
+
+// ============ REPRISE : l'état survit à un rechargement de l'onglet ; un nouvel onglet repart de zéro ============
+var CLE = 'tp-polarisation-ordi-1', CHAMPS = ['n', 'angles', 'deca', 'actifs', 'points', 'vus', 'dernierBin', 'faites', 'fini', 'repondu', 'courbe', 'champ', 'msg', 'msgCol', 'niveau', 'score', 'sur', 'numero', 'corrige', 'rep', 'src', 'bilan', 'rec'];
+function etat() { var o = {}; CHAMPS.forEach(function (k) { o[k] = tp[k]; }); o.nom = $('nom').value; return o; }
+function garder() { try { sessionStorage.setItem(CLE, JSON.stringify(etat())); } catch (x) {} }
+function demarrer(d) {
+  try { if (!d || !d.src) d = JSON.parse(sessionStorage.getItem(CLE) || 'null'); } catch (x) { d = null; }
+  if (d && d.src && ETAPES[d.n]) { CHAMPS.forEach(function (k) { if (d[k] !== undefined) tp[k] = d[k]; }); $('nom').value = d.nom || ''; tp.e = ETAPES[tp.n]; tp.calculer(); } else tp.ouvrir(0);
+  var calme = matchMedia('(prefers-reduced-motion: reduce)'), avant = 0;
+  new ResizeObserver(function () { banc.taille(); banc.dessiner(); }).observe(banc.cv);
+  new ResizeObserver(graphe).observe($('graphe'));
+  var large = 0; new ResizeObserver(function () { var w = $('bilan').clientWidth; if (tp.e.bilan && w !== large) { large = w; afficherBilan(); } }).observe($('bilan'));
+  if (document.fonts) document.fonts.ready.then(function () { banc.sale = true; });
+  requestAnimationFrame(function image(t) {
+    var dt = Math.min(100, t - avant); avant = t;
+    if (!calme.matches && !tp.e.bilan && tp.montreChamp()) { banc.t += dt / 1000; banc.sale = true; }
+    if (banc.sale) { banc.sale = false; banc.dessiner(); }
+    requestAnimationFrame(image);
+  });
+}
+var chaud = window.claude && window.claude.hot;
+if (chaud && chaud.snapshot) chaud.snapshot(etat);
+if (chaud && chaud.ready) chaud.ready(demarrer); else demarrer(chaud && chaud.data);
+window.TP = { tp: tp, POLA: POLA, banc: banc };     // pour les essais depuis la console
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TP Polarisation VR</title>
+  <meta name="claude:search" content="Scène de réalité virtuelle A-Frame pour Quest 3 et PC : un banc optique avec polariseur et analyseur que l'on tourne et que l'on fait glisser avec les manettes ou la souris, et la loi de Malus affichée en direct. Sert de template pour des travaux pratiques en VR.">
+  <script src="https://cdn.jsdelivr.net/npm/aframe@1.8.0/dist/aframe-master.min.js"></script>
+  <style>
+    body { margin: 0; }
+    #aide-pc { display: none; position: fixed; left: 10px; bottom: 10px; z-index: 20; max-width: 400px; pointer-events: none;
+      background: rgba(10,20,35,.82); color: #e8eef5; font: 13px/1.45 sans-serif; padding: 10px 14px; border-radius: 8px; border: 1px solid #3a5a7a; }
+    #aide-pc b { color: #ffe14a; }
+  </style>
+</head>
+<body>
+<script>
+// ====================================================================
+// TEMPLATE VR MANETTES - Mesures Physiques (Quest 3 + souris sur PC)
+// Fichier unique : aucune police ni image à fournir.
+//
+//  PARTIE 1 : moteur des manettes. A garder tel quel.
+//  PARTIE 2 : logique du TP (exemple : loi de Malus). A remplacer.
+//  PARTIE 3 : la scène. A remplacer, sauf le bloc « rig » à la fin.
+//
+// COMPOSANTS A POSER SUR LES ENTITES
+//  prenable="mode: libre"      on prend l'objet, il suit la main
+//     retour: true             il revient à sa place quand on le lâche
+//     attire: false            pris au laser, il garde sa distance (sinon il vient à 35 cm)
+//  prenable="mode: rotation"   l'objet tourne seulement autour de son axe
+//     axe: 1 0 0               axe, dans le repère de l'objet
+//     pas: 1                   cran en degrés (0 = continu)
+//  prenable="mode: glisse"     l'objet glisse seulement le long d'un rail
+//     axe: 1 0 0               direction, dans le repère du parent
+//     min / max / pas          course en mètres, depuis la position de départ
+//  rayon: 0.2                  distance de prise à la main (tous les modes)
+//  bouton-vr="texte: OK; couleur: #2f7fd0; largeur: 0.4"
+//  texte-vr="value: Bonjour; width: 1; height: 0.3; taille: 0.06"
+//     texte dessiné par le navigateur : accents, θ, ², °, ∥ acceptés ; \n = ligne
+//
+// EVENEMENTS (addEventListener)
+//  sur un objet  : prise, lache {main}, reglage {angle, glisse}
+//  sur un bouton : appui {main}
+//  sur la scène  : bouton-a, bouton-b {main}, remise-a-zero (B/Y tenu 1,5 s)
+//
+// EN JAVASCRIPT
+//  el.components.prenable.angle / .glisse     valeurs actuelles
+//  el.components.prenable.regler({ angle: 30, glisse: 0.1 })
+//  el.components.prenable.remettre()          retour à l'état de départ
+//
+// REGLES QUEST 3 (vérifiées sur le TP Molécules)
+//  - boutons lus à chaque image dans la session XR, pas d'événements triggerdown
+//  - la session : renderer.xr.getSession() (scene.xrSession n'existe pas)
+//  - laser aligné sur targetRaySpace, sinon il pointe de travers
+//  - ne pas créer d'entités en cours de jeu : les prévoir et jouer sur visible
+//  - matériaux transparents : depthWrite: false
+// ====================================================================
+
+// ################ PARTIE 1 : MOTEUR DES MANETTES ################
+
+// ============ OBJET PRENABLE ============
+AFRAME.registerComponent('prenable', {
+  schema: {
+    mode: { default: 'libre', oneOf: ['libre', 'rotation', 'glisse'] },
+    axe: { type: 'vec3', default: { x: 1, y: 0, z: 0 } },
+    min: { default: -Infinity }, max: { default: Infinity }, pas: { default: 0 },
+    retour: { default: false }, attire: { default: true }, rayon: { default: 0.2 }
+  },
+  init: function () {
+    var o = this.el.object3D;
+    this.p0 = o.position.clone(); this.q0 = o.quaternion.clone();
+    this.angle = 0; this.glisse = 0;
+    this.tenuPar = null;
+    marquerCibles(this.el);
+  },
+  // place l'objet à l'angle (degrés) et à la position de glissière (mètres) voulus
+  regler: function (v) {
+    var d = this.data, o = this.el.object3D, a = this._a || (this._a = new THREE.Vector3());
+    var q = this._q || (this._q = new THREE.Quaternion());
+    var angle = v.angle === undefined ? this.angle : v.angle, gl = v.glisse === undefined ? this.glisse : v.glisse;
+    if (d.pas > 0 && d.mode === 'rotation') angle = Math.round(angle / d.pas) * d.pas;
+    if (d.pas > 0 && d.mode === 'glisse') gl = Math.round(gl / d.pas) * d.pas;
+    gl = Math.max(d.min, Math.min(d.max, gl));
+    if (angle === this.angle && gl === this.glisse) return;
+    this.angle = angle; this.glisse = gl;
+    a.copy(d.axe).normalize();
+    if (d.mode === 'rotation') o.quaternion.copy(this.q0).multiply(q.setFromAxisAngle(a, angle * Math.PI / 180));
+    if (d.mode === 'glisse') o.position.copy(this.p0).addScaledVector(a, gl);
+    this.el.emit('reglage', { angle: angle, glisse: gl }, false);
+  },
+  remettre: function () {
+    if (this.tenuPar) this.tenuPar.lacher();
+    if (this.data.mode === 'libre') { this.el.object3D.position.copy(this.p0); this.el.object3D.quaternion.copy(this.q0); }
+    else this.regler({ angle: 0, glisse: 0 });
+  }
+});
+
+// Rend visibles au laser une entité et tout ce qu'elle contient
+function marquerCibles(el) {
+  function f() {
+    el.classList.add('cible');
+    el.querySelectorAll('*').forEach(function (e) { e.classList.add('cible'); });
+  }
+  if (el.hasLoaded) f(); else el.addEventListener('loaded', f, { once: true });
+}
+
+// ============ TEXTE (dessiné sur un canvas) ============
+function dessinerTexte(ctx, w, h, d, px) {
+  ctx.clearRect(0, 0, w, h);
+  if (d.fond) { ctx.fillStyle = d.fond; ctx.fillRect(0, 0, w, h); }
+  var lignes = String(d.value).replace(/\\n/g, '\n').split('\n'), m = px * 0.5;
+  ctx.fillStyle = d.color; ctx.textAlign = d.align; ctx.textBaseline = 'middle';
+  ctx.font = '600 ' + px + 'px Roboto, "Segoe UI", Arial, sans-serif';
+  var x = d.align === 'left' ? m : d.align === 'right' ? w - m : w / 2;
+  for (var i = 0; i < lignes.length; i++)
+    ctx.fillText(lignes[i], x, h / 2 + (i - (lignes.length - 1) / 2) * px * 1.3, w - 2 * m);
+}
+AFRAME.registerComponent('texte-vr', {
+  schema: {
+    value: { default: '' }, width: { default: 1 }, height: { default: 0.25 }, taille: { default: 0.06 },
+    color: { default: '#ffffff' }, fond: { default: '' }, align: { default: 'center' }
+  },
+  update: function (old) {
+    var d = this.data, R = Math.min(600, 2048 / Math.max(d.width, d.height));   // pixels par mètre
+    if (d.width !== old.width || d.height !== old.height) {
+      this.remove();
+      this.cv = document.createElement('canvas');
+      this.cv.width = Math.round(d.width * R); this.cv.height = Math.round(d.height * R);
+      this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+      this.el.setObject3D('texte', new THREE.Mesh(new THREE.PlaneGeometry(d.width, d.height),
+        new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false })));
+    }
+    dessinerTexte(this.cv.getContext('2d'), this.cv.width, this.cv.height, d, d.taille * R);
+    this.tex.needsUpdate = true;
+  },
+  remove: function () {
+    var m = this.el.getObject3D('texte');
+    if (!m) return;
+    m.geometry.dispose(); m.material.dispose(); this.tex.dispose(); this.el.removeObject3D('texte');
+  }
+});
+
+// ============ BOUTON (laser + gâchette, ou main proche + gâchette) ============
+AFRAME.registerComponent('bouton-vr', {
+  schema: { texte: { default: 'OK' }, couleur: { type: 'color', default: '#2f7fd0' }, largeur: { default: 0.4 }, hauteur: { default: 0.12 } },
+  init: function () { this.dernier = -1e9; marquerCibles(this.el); },
+  update: function () {
+    var d = this.data;
+    this.el.setAttribute('geometry', { primitive: 'box', width: d.largeur, height: d.hauteur, depth: 0.03 });
+    this.el.setAttribute('material', { color: d.couleur });
+    if (!this.lbl) { this.lbl = document.createElement('a-entity'); this.lbl.object3D.position.z = 0.017; this.el.appendChild(this.lbl); }
+    this.lbl.setAttribute('texte-vr', { value: d.texte, width: d.largeur, height: d.hauteur, taille: d.hauteur * 0.42 });
+  },
+  appuyer: function (main) {
+    var t = performance.now();
+    if (t - this.dernier < 400) return false;      // anti double appui
+    this.dernier = t;
+    this.el.emit('appui', { main: main }, false);
+    return true;
+  },
+  tick: function (t, dt) {
+    var c = performance.now() - this.dernier < 150 ? 0.4 : 1, s = this.el.object3D.scale;
+    s.z += (c - s.z) * Math.min(1, dt / 40);
+  }
+});
+
+// ============ UNE MAIN : prendre, tenir, lâcher ============
+function Main(el, nom, manettes) {
+  this.el = el; this.nom = nom; this.m = manettes; this.gp = null;
+  this.tenu = null; this.avec = ''; this.survol = null;
+  this.wasT = this.wasG = this.wasA = this.wasB = false; this.tB = 0;
+  this.rel = new THREE.Matrix4(); this.qPrec = new THREE.Quaternion();
+  this.C = new THREE.Vector3(); this.axe = new THREE.Vector3(); this.u = new THREE.Vector3(); this.v = new THREE.Vector3();
+  this.o = new THREE.Vector3(); this.d = new THREE.Vector3(); this.pos = new THREE.Vector3(); this.q = new THREE.Quaternion();
+  this.t1 = new THREE.Vector3(); this.t2 = new THREE.Vector3(); this.q1 = new THREE.Quaternion(); this.m1 = new THREE.Matrix4(); this.m2 = new THREE.Matrix4();
+}
+Main.prototype = {
+  vibrer: function (force, ms) {
+    try { var h = this.gp && this.gp.hapticActuators && this.gp.hapticActuators[0]; if (h) h.pulse(force, ms); } catch (e) {}
+  },
+  // position de la main, origine et direction du laser, dans le monde
+  lirePose: function () {
+    var h = this.el.object3D; h.updateWorldMatrix(true, false);
+    h.getWorldPosition(this.pos); h.getWorldQuaternion(this.q);
+    var r = this.el.components.raycaster;
+    if (r) { this.o.copy(r.data.origin).applyMatrix4(h.matrixWorld); this.d.copy(r.data.direction).normalize().applyQuaternion(this.q); }
+  },
+  // ce que la main touche, sinon ce que le laser vise : { type, comp, pres }
+  chercher: function () {
+    var i, el, c, dist, best = null, bd = Infinity, w = this.t1, pc = PCMODE.actif();
+    if (!pc) {
+      var bts = document.querySelectorAll('[bouton-vr]');
+      for (i = 0; i < bts.length; i++) {
+        if (!visible(bts[i].object3D)) continue;
+        if (bts[i].object3D.getWorldPosition(w).distanceTo(this.pos) < 0.09) return { type: 'bouton', comp: bts[i].components['bouton-vr'], pres: true };
+      }
+      var obs = document.querySelectorAll('[prenable]');
+      for (i = 0; i < obs.length; i++) {
+        el = obs[i]; c = el.components.prenable;
+        if (!c || !visible(el.object3D)) continue;
+        dist = el.object3D.getWorldPosition(w).distanceTo(this.pos);
+        if (dist < c.data.rayon && dist < bd) { bd = dist; best = c; }
+      }
+      if (best) return { type: 'objet', comp: best, pres: true };
+    }
+    var r = this.el.components.raycaster, its = (r && r.intersections) || [];
+    for (i = 0; i < its.length; i++) {
+      if (!visible(its[i].object)) continue;
+      for (var o = its[i].object; o; o = o.parent) {
+        if (!o.el || !o.el.components) continue;
+        if (o.el.components['bouton-vr']) return { type: 'bouton', comp: o.el.components['bouton-vr'], pres: false };
+        if (o.el.components.prenable) return { type: 'objet', comp: o.el.components.prenable, pres: false };
+      }
+    }
+    return null;
+  },
+  prendre: function (hit, avec) {
+    var c = hit.comp, o = c.el.object3D, d = c.data, pc = PCMODE.actif();
+    if (c.tenuPar) c.tenuPar.lacher(true);         // passage d'une main à l'autre
+    this.tenu = c; this.avec = avec; c.tenuPar = this;
+    o.updateWorldMatrix(true, false);
+    if (d.mode === 'libre') {
+      this.rel.copy(this.el.object3D.matrixWorld).invert().multiply(o.matrixWorld);
+      if (!hit.pres && !pc && d.attire) {          // pris au laser : il vient à 35 cm devant la main
+        this.t1.copy(this.o).addScaledVector(this.d, 0.35); this.el.object3D.worldToLocal(this.t1);
+        this.rel.setPosition(this.t1);
+      }
+    } else if (d.mode === 'rotation') {
+      o.getWorldPosition(this.C);
+      this.axe.copy(d.axe).normalize().applyQuaternion(o.getWorldQuaternion(this.q1)).normalize();
+      this.u.set(0, 1, 0); if (Math.abs(this.axe.y) > 0.9) this.u.set(1, 0, 0);
+      this.u.addScaledVector(this.axe, -this.u.dot(this.axe)).normalize(); this.v.crossVectors(this.axe, this.u);
+      this.brut = c.angle; this.qPrec.copy(this.q);
+      // main sur le bord : on fait tourner la couronne ; au centre ou au laser : on tourne le poignet
+      var a = this.angleBord();
+      this.bord = (pc || hit.pres) && a !== null; this.aPrec = a;
+      this.sens = this.d.dot(this.axe) < 0 ? -1 : 1;
+    } else {
+      o.parent.getWorldQuaternion(this.q1);
+      this.axe.copy(d.axe).normalize().applyQuaternion(this.q1).normalize();
+      o.getWorldPosition(this.C); this.g0 = c.glisse; this.loin = pc || !hit.pres;
+      this.s0 = this.surRail() || 0;
+    }
+    this.vibrer(0.4, 40);
+    c.el.emit('prise', { main: this.nom }, false);
+  },
+  // angle de la main (ou de la souris) autour de l'axe ; null si trop près du centre
+  angleBord: function () {
+    var p = this.t1;
+    if (PCMODE.actif()) {
+      var k = this.d.dot(this.axe); if (Math.abs(k) < 0.05) return null;
+      p.copy(this.o).addScaledVector(this.d, this.t2.copy(this.C).sub(this.o).dot(this.axe) / k);
+    } else p.copy(this.pos);
+    p.sub(this.C);
+    var x = p.dot(this.u), y = p.dot(this.v);
+    return x * x + y * y < 0.0016 ? null : Math.atan2(y, x);
+  },
+  // abscisse de la main, ou du point visé, le long du rail
+  surRail: function () {
+    if (!this.loin) return this.t1.copy(this.pos).sub(this.C).dot(this.axe);
+    var w = this.t1.copy(this.C).sub(this.o), b = this.axe.dot(this.d), den = 1 - b * b;
+    return den < 0.03 ? null : (b * this.d.dot(w) - this.axe.dot(w)) / den;
+  },
+  tenir: function () {
+    var c = this.tenu, o = c.el.object3D, a, da;
+    if (c.data.mode === 'libre') {
+      this.m1.copy(this.el.object3D.matrixWorld).multiply(this.rel);
+      o.parent.updateWorldMatrix(true, false);
+      this.m2.copy(o.parent.matrixWorld).invert().multiply(this.m1).decompose(o.position, o.quaternion, this.t1);
+    } else if (c.data.mode === 'rotation') {
+      if (this.bord) { a = this.angleBord(); da = a === null || this.aPrec === null ? 0 : a - this.aPrec; this.aPrec = a; }
+      else {
+        this.q1.copy(this.qPrec).invert().premultiply(this.q); this.qPrec.copy(this.q);
+        da = this.sens * 2 * Math.atan2(this.q1.x * this.d.x + this.q1.y * this.d.y + this.q1.z * this.d.z, this.q1.w);
+      }
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      this.brut += da * 180 / Math.PI; c.regler({ angle: this.brut });
+    } else {
+      a = this.surRail(); if (a !== null) c.regler({ glisse: this.g0 + a - this.s0 });
+    }
+  },
+  lacher: function (transfert) {
+    var c = this.tenu; if (!c) return;
+    this.tenu = null; c.tenuPar = null;
+    if (c.data.mode === 'libre' && c.data.retour && !transfert) c.remettre();
+    c.el.emit('lache', { main: this.nom }, false);
+  },
+  image: function (gp, dt) {
+    var b = (gp && gp.buttons) || [], sc = this.m.el.sceneEl;
+    function on(i) { return !!b[i] && (b[i].pressed || b[i].value > 0.5); }
+    var T = on(0), G = on(1), A = on(4), B = on(5);
+    this.gp = gp; this.lirePose();
+    if (this.tenu && !(this.avec === 'T' ? T : G)) this.lacher();
+    var hit = this.tenu ? null : this.chercher();
+    if (hit && ((T && !this.wasT) || (G && !this.wasG && hit.type === 'objet'))) {
+      if (hit.type === 'bouton') { if (hit.comp.appuyer(this.nom)) this.vibrer(0.5, 40); }
+      else this.prendre(hit, T && !this.wasT ? 'T' : 'G');
+    }
+    if (this.tenu) this.tenir();
+    this.survol = this.tenu || (hit && hit.comp) || null;
+    if (A && !this.wasA) sc.emit('bouton-a', { main: this.nom }, false);
+    if (B && !this.wasB) sc.emit('bouton-b', { main: this.nom }, false);
+    if (B) {
+      this.tB += dt;
+      if (this.tB > 1500 && this.tB < 1e6) { this.tB = 1e6; this.vibrer(0.8, 150); this.m.remettreTout(); }
+    } else this.tB = 0;
+    var s = this.el.querySelector('a-sphere'), col = T || G ? '#00ff00' : this.nom === 'gauche' ? '#ff4444' : '#4444ff';
+    if (s && col !== this.col) { s.setAttribute('color', col); this.col = col; }
+    this.wasT = T; this.wasG = G; this.wasA = A; this.wasB = B;
+  }
+};
+function visible(o) { for (; o; o = o.parent) if (!o.visible) return false; return true; }
+
+// ============ MANETTES (à poser sur le rig) ============
+AFRAME.registerComponent('manettes', {
+  schema: { vitesse: { default: 2 }, rotation: { default: 1.5 }, hauteur: { default: true } },
+  init: function () {
+    this.G = new Main(document.querySelector('#left-hand'), 'gauche', this);
+    this.D = new Main(document.querySelector('#right-hand'), 'droite', this);
+    this.eclaires = []; this.n = 0;
+    this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.mv = new THREE.Vector3();
+    this.mA = new THREE.Matrix4(); this.mB = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3();
+  },
+  remettreTout: function () {
+    document.querySelectorAll('[prenable]').forEach(function (e) { e.components.prenable.remettre(); });
+    this.el.sceneEl.emit('remise-a-zero', null, false);
+  },
+  tick: function (t, dt) {
+    var sc = this.el.sceneEl, xr = sc.renderer && sc.renderer.xr, ses = xr && xr.getSession(), g = null, d = null;
+    dt = Math.min(dt || 16, 100);
+    if (ses && ses.inputSources) {
+      for (var i = 0; i < ses.inputSources.length; i++) {
+        var src = ses.inputSources[i];
+        if (!src.gamepad) continue;
+        if (src.handedness === 'left') g = src.gamepad;
+        if (src.handedness === 'right') d = src.gamepad;
+      }
+      if (this.n++ % 20 === 0) this.alignerLasers(ses, sc);
+      this.deplacer(g, d, dt / 1000);
+    }
+    var pc = PCMODE.image(this, dt);
+    if (pc) { g = null; d = pc; }
+    this.G.image(g, dt); this.D.image(d, dt);
+    this.eclairer();
+  },
+  stick: function (gp, k) {
+    var a = gp && gp.axes, v = a ? (a.length > 3 ? a[k + 2] : a[k]) || 0 : 0;
+    return Math.abs(v) > 0.15 ? v : 0;
+  },
+  // joystick gauche : avancer ; joystick droit : tourner et monter / descendre
+  deplacer: function (g, d, s) {
+    var x = this.stick(g, 0), y = this.stick(g, 1), r = this.stick(d, 0), h = this.data.hauteur ? this.stick(d, 1) : 0;
+    if (x || y || r || h) this.bouger(x, y, h, -r * this.data.rotation * s, s);
+  },
+  bouger: function (x, y, h, lacet, s) {
+    var rig = this.el.object3D, cam = this.el.sceneEl.camera, v = this.data.vitesse * s;
+    if (!cam) return;
+    this.v1.set(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(this.q)); this.v1.y = 0; this.v1.normalize();   // devant
+    this.v2.set(-this.v1.z, 0, this.v1.x);                                                                       // droite
+    this.mv.set(0, -h * v, 0).addScaledVector(this.v1, -y * v).addScaledVector(this.v2, x * v);
+    rig.position.add(this.mv);
+    if (lacet) {                                   // on pivote autour de la tête, pas du centre du rig
+      rig.updateMatrixWorld(true); cam.getWorldPosition(this.v1);
+      rig.rotation.y += lacet; rig.updateMatrixWorld(true); cam.getWorldPosition(this.v2);
+      rig.position.x += this.v1.x - this.v2.x; rig.position.z += this.v1.z - this.v2.z;
+    }
+    rig.updateMatrixWorld(true);
+  },
+  // L'entité suit la poignée (gripSpace) ; le laser doit suivre la visée (targetRaySpace)
+  alignerLasers: function (ses, sc) {
+    var f = sc.frame, ref = sc.renderer.xr.getReferenceSpace();
+    if (!f || !ref) return;
+    for (var i = 0; i < ses.inputSources.length; i++) {
+      var s = ses.inputSources[i], main = s.handedness === 'left' ? this.G : s.handedness === 'right' ? this.D : null;
+      if (!main || !s.gripSpace) continue;
+      var pg = f.getPose(s.gripSpace, ref), pt = f.getPose(s.targetRaySpace, ref), r = main.el.components.raycaster;
+      if (!pg || !pt || !r) continue;
+      this.mA.fromArray(pg.transform.matrix).invert().multiply(this.mB.fromArray(pt.transform.matrix)).decompose(this.v1, this.q, this.s);
+      this.v2.set(0, 0, -1).applyQuaternion(this.q);
+      reglerLaser(main.el, this.v1, this.v2);
+    }
+  },
+  // l'objet touché, visé ou tenu s'éclaire
+  eclairer: function () {
+    var l = [this.G.survol, this.D.survol], i;
+    for (i = 0; i < 2; i++) { var a = this.eclaires[i]; if (a && l.indexOf(a) < 0) lueur(a, false); }
+    for (i = 0; i < 2; i++) if (l[i] && this.eclaires.indexOf(l[i]) < 0) lueur(l[i], true);
+    this.eclaires = l;
+  }
+});
+function reglerLaser(el, o, d) {
+  var r = el.components.raycaster; if (!r) return;
+  var a = r.data.origin, b = r.data.direction;
+  if (Math.abs(a.x - o.x) + Math.abs(a.y - o.y) + Math.abs(a.z - o.z) + Math.abs(b.x - d.x) + Math.abs(b.y - d.y) + Math.abs(b.z - d.z) > 0.002)
+    el.setAttribute('raycaster', { origin: { x: o.x, y: o.y, z: o.z }, direction: { x: d.x, y: d.y, z: d.z } });
+}
+function lueur(comp, oui) {
+  (function f(o) {
+    if (o !== comp.el.object3D && o.el && o.el.object3D === o && o.el.components && o.el.components.prenable) return;
+    if (o.isMesh && o.material && o.material.emissive) {
+      if (o.userData.em0 === undefined) o.userData.em0 = o.material.emissive.getHex();
+      o.material.emissive.setHex(oui ? 0x1f7a4a : o.userData.em0);
+    }
+    o.children.forEach(f);
+  })(comp.el.object3D);
+}
+
+// ============ MODE PC : la souris remplace la manette droite ============
+var PCMODE = (function () {
+  var pret = false, sc, cv, cam, D, G, mx = 0, my = 0, bG = false, bD = false, mil = false, maj = false, lx = 0, ly = 0, k = {};
+  var prof = 1.2, rotQ = new THREE.Quaternion(), q = new THREE.Quaternion(), qp = new THREE.Quaternion(), p = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, -1), O = new THREE.Vector3();
+  var rc = new THREE.Raycaster(), ndc = new THREE.Vector2(), ld = new THREE.Vector3();
+  var gp = { axes: [0, 0, 0, 0], buttons: [0, 1, 2, 3, 4, 5].map(function () { return { pressed: false, value: 0 }; }) };
+  function actif() { return pret && !sc.is('vr-mode'); }
+  function init(m) {
+    sc = m.el.sceneEl; cv = sc.canvas; cam = document.querySelector('[camera]'); D = m.D.el; G = m.G.el;
+    if (!cv || !cam || !cam.components['look-controls'] || !D.components.raycaster) return;
+    cam.setAttribute('look-controls', { mouseEnabled: false, touchEnabled: false });
+    cam.setAttribute('wasd-controls', 'enabled', false);
+    cv.style.cursor = 'crosshair';
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    window.addEventListener('mousemove', function (e) {
+      var r = cv.getBoundingClientRect(), dx = e.clientX - lx, dy = e.clientY - ly;
+      if (mil) regarder(dx * 0.005, dy * 0.005);
+      else if (maj && (bG || bD)) pivoter(dx * 0.01, dy * 0.01);
+      else { mx = (e.clientX - r.left) / r.width * 2 - 1; my = 1 - (e.clientY - r.top) / r.height * 2; }
+      lx = e.clientX; ly = e.clientY;
+    });
+    cv.addEventListener('mousedown', function (e) {
+      lx = e.clientX; ly = e.clientY;
+      if (e.button === 0) bG = true;
+      if (e.button === 1) { mil = true; e.preventDefault(); }
+      if (e.button === 2) bD = true;
+    });
+    window.addEventListener('mouseup', function (e) { if (e.button === 0) bG = false; if (e.button === 1) mil = false; if (e.button === 2) bD = false; });
+    cv.addEventListener('wheel', function (e) { if (!actif()) return; e.preventDefault(); prof = Math.max(0.3, Math.min(6, prof * (e.deltaY > 0 ? 0.92 : 1.08))); }, { passive: false });
+    window.addEventListener('keydown', function (e) { k[e.code] = true; maj = e.shiftKey; });
+    window.addEventListener('keyup', function (e) { k[e.code] = false; maj = e.shiftKey; });
+    window.addEventListener('blur', function () { k = {}; bG = bD = mil = maj = false; });
+    sc.addEventListener('enter-vr', function () { afficher(false); });
+    sc.addEventListener('exit-vr', function () { afficher(true); });
+    pret = true; afficher(actif());
+  }
+  function afficher(pc) {
+    document.querySelector('#aide-pc').style.display = pc ? 'block' : 'none';
+    G.object3D.visible = !pc; G.setAttribute('raycaster', 'enabled', !pc);
+    if (!pc) { D.object3D.position.set(0, 0, 0); D.object3D.quaternion.identity(); }
+  }
+  function regarder(a, b) {
+    var l = cam.components['look-controls'];
+    l.yawObject.rotation.y -= a; l.pitchObject.rotation.x = Math.max(-1.4, Math.min(1.4, l.pitchObject.rotation.x - b));
+  }
+  function pivoter(a, b) {
+    cam.object3D.getWorldQuaternion(q);
+    rotQ.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a));
+    rotQ.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0).applyQuaternion(q), b));
+  }
+  // appelé à chaque image avant les mains ; renvoie une fausse manette, ou null en VR
+  function image(m, dt) {
+    if (!pret) init(m);
+    if (!actif()) return null;
+    var s = dt / 1000, main = m.D, i;
+    regarder(((k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0)) * 1.6 * s, ((k.ArrowDown ? 1 : 0) - (k.ArrowUp ? 1 : 0)) * 1.2 * s);
+    var ax = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), ay = (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0);
+    if (ax || ay) m.bouger(ax, ay, 0, 0, s);
+    rc.setFromCamera(ndc.set(mx, my), sc.camera);
+    var dir = rc.ray.direction, appui = (bG || bD) && !main.wasT && !main.wasG;
+    if (appui) {
+      var its = D.components.raycaster.intersections || [], h = its.filter(function (x) { return visible(x.object); })[0];
+      prof = h ? h.distance : 1.2; rotQ.identity();
+    }
+    // la main va au point visé quand on tient, sinon elle reste à la caméra
+    p.copy(rc.ray.origin); if (appui || main.tenu) p.addScaledVector(dir, prof);
+    q.copy(rotQ).multiply(qp.setFromUnitVectors(Z, dir));
+    var par = D.object3D.parent; par.updateWorldMatrix(true, false);
+    ld.copy(dir).applyQuaternion(qp.copy(q).invert());
+    D.object3D.position.copy(par.worldToLocal(p));
+    D.object3D.quaternion.copy(par.getWorldQuaternion(qp).invert().multiply(q));
+    D.object3D.updateMatrixWorld(true);
+    reglerLaser(D, O, ld);
+    var e = [bG, bD, false, false, !!k.KeyE, !!k.KeyR];
+    for (i = 0; i < 6; i++) { gp.buttons[i].pressed = e[i]; gp.buttons[i].value = e[i] ? 1 : 0; }
+    return gp;
+  }
+  return { actif: actif, image: image };
+})();
+
+// ################ PARTIE 2 : LOGIQUE DU TP (exemple à remplacer) ################
+// Lumière naturelle -> polariseur (angle P) -> analyseur (angle A) -> écran
+// Loi de Malus, polariseurs idéaux : I / I0 = cos²(θ), θ = A - P, I0 = intensité après le polariseur
+AFRAME.registerComponent('exemple-malus', {
+  init: function () {
+    var self = this, $ = function (s) { return document.querySelector(s); };
+    this.P = $('#polariseur'); this.A = $('#analyseur');
+    this.sP = $('#support-polariseur'); this.sA = $('#support-analyseur');
+    this.f = [$('#faisceau-0'), $('#faisceau-1'), $('#faisceau-2')];
+    this.tache = $('#tache'); this.mesure = $('#mesure');
+    var maj = function () { self.calculer(); };
+    [this.P, this.A, this.sP, this.sA].forEach(function (e) { e.addEventListener('reglage', maj); });
+    $('#btn-croiser').addEventListener('appui', function () {
+      self.A.components.prenable.regler({ angle: self.P.components.prenable.angle + 90 });
+    });
+    $('#btn-zero').addEventListener('appui', function () { $('#rig').components.manettes.remettreTout(); });
+    this.el.sceneEl.addEventListener('loaded', maj);
+    if (this.el.sceneEl.hasLoaded) maj();
+  },
+  calculer: function () {
+    var p = this.P.components.prenable.angle, a = this.A.components.prenable.angle;
+    var th = Math.abs(a - p) % 180; if (th > 90) th = 180 - th;
+    var I = Math.pow(Math.cos(th * Math.PI / 180), 2);
+    var xp = this.sP.object3D.position.x, xa = this.sA.object3D.position.x;
+    this.segment(0, -1.0, xp, 0.55); this.segment(1, xp, xa, 0.35); this.segment(2, xa, 1.1, 0.35 * I);
+    this.tache.setAttribute('material', 'opacity', I);
+    this.mesure.setAttribute('texte-vr', 'value', 'Polariseur : ' + p.toFixed(0) + '°     Analyseur : ' + a.toFixed(0) + '°\nθ = ' + th.toFixed(0) + '°\nI / I₀ = cos²θ = ' + I.toFixed(2));
+  },
+  segment: function (i, x1, x2, op) {
+    var e = this.f[i]; e.object3D.position.x = (x1 + x2) / 2; e.object3D.scale.y = Math.max(0.001, x2 - x1);
+    e.object3D.visible = op > 0.002; e.setAttribute('material', 'opacity', op);
+  }
+});
+</script>
+
+<div id="aide-pc"><b>Mode PC (sans casque)</b><br>
+<b>Clic</b> gauche ou droit maintenu = prendre, tourner, glisser<br>
+<b>Molette</b> = éloigner / rapprocher un objet libre<br>
+<b>Maj + souris</b> en tenant = pivoter un objet libre<br>
+<b>Flèches</b> ou clic molette = regarder, <b>Z Q S D</b> = se déplacer<br>
+<b>R</b> maintenu 1,5 s = tout remettre à zéro</div>
+
+<!-- ################ PARTIE 3 : LA SCENE ################ -->
+<a-scene vr-mode-ui="enabled: true" background="color: #141c28">
+
+  <!-- Eclairage et salle -->
+  <a-light type="ambient" color="#fff" intensity="0.9"></a-light>
+  <a-light type="directional" position="1 3 2" intensity="1.2"></a-light>
+  <a-light type="hemisphere" color="#aaccff" groundColor="#445566" intensity="0.6"></a-light>
+  <a-circle rotation="-90 0 0" radius="8" color="#334455"></a-circle>
+  <a-cylinder position="0 2 0" radius="7" height="4" open-ended="true" side="back" color="#24324c"></a-cylinder>
+
+  <!-- ===== DEBUT EXEMPLE A REMPLACER ===== -->
+  <a-entity texte-vr="value: TP POLARISATION\nGâchette ou grip : prendre, à la main ou au laser\nMonture : tourner     Pied : faire glisser sur le banc\nB / Y tenu 1,5 s : tout remettre à zéro; width: 2.6; height: 0.75; taille: 0.09; fond: #102030" position="-0.9 2.35 -2.2"></a-entity>
+  <a-entity id="mesure" texte-vr="value: ; width: 1.7; height: 0.75; taille: 0.1; fond: #102030; color: #ffe14a" position="1.45 2.35 -2.2"></a-entity>
+
+  <!-- Banc optique : l'axe optique est l'axe x du banc, à 1,2 m de haut -->
+  <a-entity id="banc" position="0 0 0" rotation="0 40 0" exemple-malus>
+    <a-box position="0 0.82 0" width="2.6" height="0.05" depth="0.5" color="#3a4a5a"></a-box>
+    <a-box position="0 0.86 0" width="2.4" height="0.03" depth="0.08" color="#90a0b0"></a-box>
+    <a-box position="-1.2 0.4 0" width="0.06" height="0.8" depth="0.4" color="#3a4a5a"></a-box>
+    <a-box position="1.2 0.4 0" width="0.06" height="0.8" depth="0.4" color="#3a4a5a"></a-box>
+
+    <!-- Source et écran -->
+    <a-cylinder position="-1.1 1.2 0" rotation="0 0 90" radius="0.07" height="0.2" color="#c0a040"></a-cylinder>
+    <a-cylinder position="-1.1 1.0 0" radius="0.015" height="0.3" color="#90a0b0"></a-cylinder>
+    <a-box position="1.12 1.2 0" width="0.02" height="0.5" depth="0.5" color="#202020"></a-box>
+    <a-circle id="tache" position="1.105 1.2 0" rotation="0 -90 0" radius="0.07" material="shader: flat; color: #ffd84a; transparent: true; depthWrite: false"></a-circle>
+
+    <!-- Faisceaux (hauteur 1 m, étirés par le script) -->
+    <a-cylinder id="faisceau-0" position="0 1.2 0" rotation="0 0 90" radius="0.02" height="1" material="shader: flat; color: #ffd84a; transparent: true; depthWrite: false"></a-cylinder>
+    <a-cylinder id="faisceau-1" position="0 1.2 0" rotation="0 0 90" radius="0.02" height="1" material="shader: flat; color: #ffd84a; transparent: true; depthWrite: false"></a-cylinder>
+    <a-cylinder id="faisceau-2" position="0 1.2 0" rotation="0 0 90" radius="0.02" height="1" material="shader: flat; color: #ffd84a; transparent: true; depthWrite: false"></a-cylinder>
+
+    <!-- Pied = glisse, monture = rotation ; le trait blanc est l'axe de transmission -->
+    <a-entity id="support-polariseur" position="-0.45 0.9 0" prenable="mode: glisse; axe: 1 0 0; min: -0.35; max: 0.3; rayon: 0.13">
+      <a-box width="0.12" height="0.06" depth="0.16" color="#5cc8ff"></a-box>
+      <a-cylinder position="0 0.07 0" radius="0.015" height="0.12" color="#90a0b0"></a-cylinder>
+      <a-entity id="polariseur" position="0 0.3 0" prenable="mode: rotation; axe: 1 0 0; pas: 1">
+        <a-torus rotation="0 90 0" radius="0.15" radius-tubular="0.018" segments-tubular="40" color="#5cc8ff"></a-torus>
+        <a-cylinder rotation="0 0 90" radius="0.14" height="0.006" color="#6a7a8a" material="transparent: true; opacity: 0.45; depthWrite: false"></a-cylinder>
+        <a-box width="0.012" height="0.27" depth="0.01" color="#ffffff"></a-box>
+      </a-entity>
+    </a-entity>
+    <a-entity id="support-analyseur" position="0.4 0.9 0" prenable="mode: glisse; axe: 1 0 0; min: -0.3; max: 0.45; rayon: 0.13">
+      <a-box width="0.12" height="0.06" depth="0.16" color="#ff8a5c"></a-box>
+      <a-cylinder position="0 0.07 0" radius="0.015" height="0.12" color="#90a0b0"></a-cylinder>
+      <a-entity id="analyseur" position="0 0.3 0" prenable="mode: rotation; axe: 1 0 0; pas: 1">
+        <a-torus rotation="0 90 0" radius="0.15" radius-tubular="0.018" segments-tubular="40" color="#ff8a5c"></a-torus>
+        <a-cylinder rotation="0 0 90" radius="0.14" height="0.006" color="#6a7a8a" material="transparent: true; opacity: 0.45; depthWrite: false"></a-cylinder>
+        <a-box width="0.012" height="0.27" depth="0.01" color="#ffffff"></a-box>
+      </a-entity>
+    </a-entity>
+  </a-entity>
+
+  <!-- Boutons -->
+  <a-entity id="btn-croiser" bouton-vr="texte: Croiser (90°); largeur: 0.8; hauteur: 0.2" position="1.0 1.78 -2.15"></a-entity>
+  <a-entity id="btn-zero" bouton-vr="texte: Remise à zéro; largeur: 0.8; hauteur: 0.2; couleur: #b04a5a" position="1.9 1.78 -2.15"></a-entity>
+
+  <!-- Objet libre : on le prend, il revient à sa place -->
+  <a-entity position="-1.3 0 0.7">
+    <a-cylinder position="0 0.45 0" radius="0.18" height="0.9" color="#3a4a5a"></a-cylinder>
+    <a-box id="objet-libre" prenable="mode: libre; retour: true" position="0 1.0 0" width="0.14" height="0.14" depth="0.14" color="#c78bff"></a-box>
+  </a-entity>
+  <!-- ===== FIN EXEMPLE A REMPLACER ===== -->
+
+  <!-- ===== RIG : caméra + manettes. A garder tel quel (sauf la position de départ) ===== -->
+  <a-entity id="rig" position="0 0 1.6" manettes="vitesse: 2">
+    <a-camera position="0 1.6 0"></a-camera>
+    <a-entity id="left-hand" laser-controls="hand: left; model: false" raycaster="objects: .cible; far: 6; showLine: true; lineColor: #7fdcff; lineOpacity: 0.7">
+      <a-sphere radius="0.03" color="#ff4444" material="shader: flat"></a-sphere>
+    </a-entity>
+    <a-entity id="right-hand" laser-controls="hand: right; model: false" raycaster="objects: .cible; far: 6; showLine: true; lineColor: #7fdcff; lineOpacity: 0.7">
+      <a-sphere radius="0.03" color="#4444ff" material="shader: flat"></a-sphere>
+    </a-entity>
+  </a-entity>
+</a-scene>
+</body>
+</html>
