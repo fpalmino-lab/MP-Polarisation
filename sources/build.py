@@ -1,5 +1,5 @@
 import re
-T=open('/mnt/user-data/uploads/e3a6e6c5-template-vr-manettes.html',encoding='utf-8').read()
+T=open('template-vr-manettes.html',encoding='utf-8').read()
 i=T.index('// ################ PARTIE 2'); j=T.index('<div id="aide-pc">'); k=T.index('  <!-- ===== DEBUT EXEMPLE'); r=T.index('  <!-- ===== RIG')
 head=T[:i]
 def sub(a,b):
@@ -112,7 +112,9 @@ sc='''  <!-- ===== ECRAN GAUCHE : consignes et choix de l'étape ===== -->
     <a-entity id="t-consignes" toile-vr="l: 1.9; h: 1.25" position="0 2.5 0"></a-entity>
 '''
 sc+=b('btn-recommencer','Recommencer l’étape',-0.5,1.78,.9,'#b04a5a')+b('btn-champ','Champ E : oui',0.5,1.78,.9)
-sc+='''  </a-entity>
+sc+='''    <!-- Mention d'auteur : dans la scène, pour être visible aussi dans le casque -->
+    <a-entity id="mention" texte-vr="value: Palmino F. · IUT NFC Dpt Mesures Physiques; width: 1.9; height: 0.09; taille: 0.056; color: #a9b8c8" position="0 1.65 0"></a-entity>
+  </a-entity>
 
   <!-- ===== ECRAN CENTRAL : graphe, relevé, éléments du jeu ===== -->
   <a-entity position="0.3 0 -2.08">

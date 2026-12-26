@@ -29,6 +29,7 @@ nav button{flex:none;background:transparent;color:#cfe3dc;border:0;border-radius
 nav button:hover{background:#174238}
 nav button[aria-current]{background:var(--bg);color:var(--ink)}
 main{display:flex;flex-direction:column}
+footer{padding:4px 16px;font-size:14px;line-height:18px;text-align:right;color:var(--gris);background:var(--bg)}
 aside,.droite{display:contents}
 .consignes{order:1}.scene{order:2}.travail{order:3}.question{order:4}
 .consignes,.question{padding:16px}
@@ -99,7 +100,8 @@ strong.ok{color:var(--ok)}strong.non{color:var(--non)}strong.att{color:light-dar
 @media(max-width:560px){#montures{gap:8px}.monture h3{font-size:14px}.valeur{font-size:22px}.travail,.consignes,.question{padding:14px 12px}.scene button{bottom:6px;right:8px;padding:4px 8px;font-size:14px}.lecture{right:8px}.source{left:8px}
 #banc{height:250px}.pas button{font-size:15px}}
 @media(min-width:1000px){
-main{flex-direction:row;align-items:stretch;min-height:calc(100vh - 92px)}
+footer{position:sticky;bottom:0}
+main{flex-direction:row;align-items:stretch;min-height:calc(100vh - 118px)}
 aside{display:flex;flex-direction:column;flex:0 0 330px}.droite{display:flex;flex-direction:column;flex:1}
 .question{flex:1}
 header{display:flex;align-items:flex-end;gap:28px}h1{padding-bottom:12px;flex:none}}
@@ -136,6 +138,7 @@ header{display:flex;align-items:flex-end;gap:28px}h1{padding-bottom:12px;flex:no
   </section>
 </div>
 </main>
+<footer>Palmino F. · IUT NFC Dpt Mesures Physiques</footer>
 <script>
 {
 // TP POLARISATION, VERSION ORDINATEUR (sans casque)
